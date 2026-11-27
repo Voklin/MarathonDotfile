@@ -29,7 +29,6 @@ hl.config({
     },
 
     dwindle = {
-        pseudotile = true,
         preserve_split = true,
         smart_split = false,
     },
@@ -38,12 +37,16 @@ hl.config({
         new_status = "master",
     },
 
+    cursor = {
+        enable_hyprcursor = true,
+        sync_gsettings_theme = true,
+    },
+
     misc = {
         force_default_wallpaper = 0,
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         background_color = "rgba(080b0aff)",
-        vfr = true,
         focus_on_activate = true,
     },
 })

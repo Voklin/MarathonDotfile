@@ -10,14 +10,28 @@ LazyLoader {
 
     required property var backend
     property bool open: false
+    property bool _closing: false
 
     signal closeRequested()
 
-    active: open
+    active: open || _closing
+
+    property Timer _closeTimer: Timer {
+        interval: Math.max(32, Tokens.motionMs(Tokens.durationPanel, (root.backend && root.backend.appearance) ? root.backend.appearance.reducedMotion : false) + 20)
+        repeat: false
+        onTriggered: root._closing = false
+    }
 
     onOpenChanged: {
-        if (!open && backend && backend.utilities) {
-            backend.utilities.setMonitorActive(false)
+        if (open) {
+            root._closeTimer.stop()
+            _closing = false
+        } else {
+            _closing = true
+            root._closeTimer.restart()
+            if (root.backend && root.backend.utilities) {
+                root.backend.utilities.setMonitorActive(false)
+            }
         }
     }
 
@@ -33,7 +47,7 @@ LazyLoader {
         margins.bottom: hudPos === "bottom" ? (Tokens.hudHeight + Tokens.hudInset * 2) : 0
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         WlrLayershell.namespace: "marathon-sysmon"
         color: "transparent"
 

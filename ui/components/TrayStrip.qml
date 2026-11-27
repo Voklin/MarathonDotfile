@@ -11,11 +11,12 @@ RowLayout {
     property var tray: null
     property var keyboard: null
     property bool compact: false
+    property string activeTrayItemId: ""
     readonly property int maxVisible: compact ? 2 : 6
     property bool expanded: false
 
-    // Emitted for right-click; the shell layer maps it to a native menu window.
-    signal menuRequested(string itemId, real x, real y)
+    // Emitted when a tray menu is triggered; shell layer opens DBusMenu popover.
+    signal menuRequested(string itemId, real anchorX, real anchorY, real anchorW, real anchorH)
 
     readonly property var allItems: (tray && tray.available && tray.items) ? tray.items : []
     readonly property var shownItems: expanded ? allItems : allItems.slice(0, maxVisible)
@@ -29,12 +30,18 @@ RowLayout {
         delegate: Rectangle {
             id: cell
             required property var modelData
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
-            radius: Tokens.radiusSharp
-            color: area.containsMouse ? Tokens.surfacePressed : "transparent"
-            border.width: modelData.status === "attention" ? Tokens.borderWidth : 0
-            border.color: Tokens.alert
+            Layout.preferredWidth: Tokens.controlHeightSm
+            Layout.preferredHeight: Tokens.controlHeightSm
+            radius: Tokens.cornerRadius
+            color: (root.activeTrayItemId === cell.modelData.id || area.containsMouse)
+                ? Tokens.surfaceElevated
+                : (cell.modelData.status === "attention" ? Tokens.alertSurface : Tokens.surface)
+            border.width: Tokens.borderWidth
+            border.color: root.activeTrayItemId === cell.modelData.id
+                ? Tokens.signal
+                : (cell.modelData.status === "attention"
+                    ? Tokens.alert
+                    : (area.containsMouse ? Tokens.borderStrong : Tokens.border))
 
             Image {
                 id: icon
@@ -59,14 +66,21 @@ RowLayout {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 onClicked: function(mouse) {
                     if (!root.tray) return
+                    var pt = cell.mapToItem(null, 0, 0)
                     if (mouse.button === Qt.RightButton) {
-                        const p = cell.mapToItem(null, 0, cell.height)
-                        root.menuRequested(cell.modelData.id, p.x, p.y)
+                        if (cell.modelData.hasMenu) {
+                            root.menuRequested(cell.modelData.id, pt.x, pt.y, cell.width, cell.height)
+                        } else {
+                            root.tray.secondaryActivate(cell.modelData.id)
+                        }
                     } else if (mouse.button === Qt.MiddleButton) {
                         root.tray.secondaryActivate(cell.modelData.id)
+                    } else if (cell.modelData.onlyMenu && cell.modelData.hasMenu) {
+                        root.menuRequested(cell.modelData.id, pt.x, pt.y, cell.width, cell.height)
                     } else {
                         root.tray.activate(cell.modelData.id)
                     }
@@ -81,18 +95,19 @@ RowLayout {
     TacticalButton {
         visible: root.hiddenCount > 0 || (root.expanded && root.allItems.length > root.maxVisible)
         text: root.expanded ? "−" : ("+" + root.hiddenCount)
-        variant: "ghost"
-        Layout.preferredHeight: 22
+        variant: "default"
+        Layout.preferredHeight: Tokens.controlHeightSm
         Layout.preferredWidth: implicitWidth
         onClicked: root.expanded = !root.expanded
     }
 
     TacticalButton {
         id: layoutBadge
+        objectName: "hudLayoutBtn"
         visible: root.keyboard && root.keyboard.available
         text: root.keyboard ? root.keyboard.shortCode : "--"
-        variant: "ghost"
-        Layout.preferredHeight: 22
+        variant: "default"
+        Layout.preferredHeight: Tokens.controlHeightSm
         Layout.preferredWidth: Math.max(32, implicitWidth)
         onClicked: if (root.keyboard) root.keyboard.nextLayout()
     }

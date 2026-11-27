@@ -20,16 +20,16 @@ Item {
     readonly property string searchQuery: s ? s.searchQuery : ""
 
     readonly property var sections: [
-        { id: "profile", group: "PINNED", label: "Profile", code: "PROFILE // SPECIMEN", icon: "grid", resettable: false, keywords: "runner emblem name title host cpu gpu ram kernel uptime specimen" },
+        { id: "profile", group: "PINNED", label: "Profile", code: "PROFILE // SPECIMEN", icon: "grid", resettable: false, keywords: "runner emblem custom icon banner svg png image photo name callsign host cpu gpu ram kernel uptime specimen" },
         { id: "appearance", group: "SHELL & UI", label: "Appearance", code: "THEME // TOKENS", icon: "settings", resettable: true, keywords: "faction accent hex custom color palette surface void slate corner radius border motion" },
         { id: "hud", group: "SHELL & UI", label: "Top HUD Bar", code: "HUD // BAR", icon: "grid", resettable: true, keywords: "bar top bottom edge height monitors fullscreen workspaces audio network battery clock seconds date" },
-        { id: "wallpaper", group: "SHELL & UI", label: "Wallpaper", code: "BACKDROP // MATRIX", icon: "grid", resettable: true, keywords: "wallpaper matrix crosshair opacity dim sync grid 4k" },
-        { id: "launcher", group: "SHELL & UI", label: "Launcher", code: "APP LAUNCHER", icon: "search", resettable: true, keywords: "launcher list grid recent mru commands tab close" },
+        { id: "wallpaper", group: "SHELL & UI", label: "Wallpaper", code: "BACKDROP // GALLERY", icon: "grid", resettable: true, keywords: "wallpaper custom image picture photo file browse gallery matrix crosshair opacity dim sync grid 4k external transparent" },
+        { id: "launcher", group: "SHELL & UI", label: "Launcher", code: "APP LAUNCHER", icon: "search", resettable: true, keywords: "launcher list recent mru commands tab close" },
         { id: "notifications", group: "SHELL & UI", label: "Notifications & OSD", code: "ALERTS // OSD", icon: "bell", resettable: true, keywords: "dnd do not disturb toast popup timeout osd volume brightness duration" },
-        { id: "session", group: "SHELL & UI", label: "Lock & Session", code: "LOCK // POWER", icon: "lock", resettable: true, keywords: "lock screen specimen confirm power idle timeout dpms sleep" },
+        { id: "session", group: "SHELL & UI", label: "Lock & Session", code: "LOCK // POWER", icon: "lock", resettable: true, keywords: "lock screen backdrop wallpaper screenshot specimen confirm power idle timeout hypridle dpms sleep" },
         { id: "compositor", group: "HYPRLAND", label: "Layout & Gaps", code: "HYPR // COMPOSITOR", icon: "settings", resettable: true, keywords: "dwindle master gaps inner outer border rounding opacity blur shadow vfr tearing animations speed" },
         { id: "displays", group: "HYPRLAND", label: "Displays", code: "DISPLAYS // MONITORS", icon: "grid", resettable: true, keywords: "monitor display resolution refresh scale hidpi rotation transform position xwayland" },
-        { id: "input", group: "HYPRLAND", label: "Input & Mouse", code: "INPUT // PERIPHERALS", icon: "terminal", resettable: true, keywords: "keyboard layout repeat rate delay mouse pointer sensitivity acceleration flat touchpad tap natural scroll" },
+        { id: "input", group: "HYPRLAND", label: "Input & Mouse", code: "INPUT // PERIPHERALS", icon: "terminal", resettable: true, keywords: "keyboard layout repeat rate delay mouse pointer cursor size geometriclime sensitivity acceleration flat touchpad tap natural scroll" },
         { id: "keybinds", group: "HYPRLAND", label: "Keybinds & Apps", code: "BINDS // SHORTCUTS", icon: "terminal", resettable: true, keywords: "keybinds shortcuts terminal file manager browser super bind custom" },
         { id: "rules", group: "HYPRLAND", label: "Window Rules", code: "RULES // MATCH", icon: "grid", resettable: true, keywords: "windowrule match class title float center pin layerrule" },
         { id: "autostart", group: "HYPRLAND", label: "Autostart & GPU", code: "EXEC // ENV // GPU", icon: "terminal", resettable: true, keywords: "autostart exec-once environment env gpu discrete integrated render" },
@@ -40,7 +40,7 @@ Item {
     ]
 
     readonly property var settingsIndex: [
-        { sectionId: "profile", title: "Runner Emblem & Calling Card", keywords: "runner emblem name title card" },
+        { sectionId: "profile", title: "Runner Emblem, Custom Icon/Banner & Calling Card", keywords: "runner emblem custom icon banner svg png image name callsign card" },
         { sectionId: "profile", title: "Workstation Hardware Specimen", keywords: "cpu gpu ram kernel hostname distro" },
         { sectionId: "appearance", title: "Corporate Faction Accent Matrix", keywords: "faction runner cyberacme traxus sekiguchi lime cyan orange" },
         { sectionId: "appearance", title: "Custom Accent Hex & Swatches", keywords: "custom hex color swatch accent" },
@@ -50,17 +50,17 @@ Item {
         { sectionId: "hud", title: "HUD Edge Position (Top / Bottom)", keywords: "hud position top bottom edge bar" },
         { sectionId: "hud", title: "HUD Height & Multi-Monitor Policy", keywords: "hud height multi monitor fullscreen autohide" },
         { sectionId: "hud", title: "HUD Telemetry Module Toggles", keywords: "badge workspace window network audio battery clock seconds date" },
-        { sectionId: "wallpaper", title: "Wallpaper Preset & Crosshair Matrix", keywords: "wallpaper backdrop matrix opacity dim" },
-        { sectionId: "launcher", title: "Launcher Layout (List / Vault Grid)", keywords: "launcher list grid recent mru commands" },
+        { sectionId: "wallpaper", title: "Wallpaper Preset, Custom Image & Local Gallery", keywords: "wallpaper custom image file browse gallery picture photo backdrop matrix opacity dim external transparent" },
+        { sectionId: "launcher", title: "Recent Apps, Safe Commands & Launch Behavior", keywords: "launcher list recent mru commands tab close" },
         { sectionId: "notifications", title: "Do Not Disturb & Toast Anchor", keywords: "dnd toast position timeout osd duration" },
-        { sectionId: "session", title: "Lock Screen Specimen & Idle Timeouts", keywords: "lock idle dpms confirm power" },
+        { sectionId: "session", title: "Lock Screen Backdrop, Specimen & Idle Timeouts", keywords: "lock backdrop wallpaper screenshot idle hypridle dpms confirm power" },
         { sectionId: "compositor", title: "Tiling Layout (Dwindle / Master)", keywords: "dwindle master tiling layout" },
         { sectionId: "compositor", title: "Window Gaps, Border & Rounding", keywords: "gaps_in gaps_out border_size rounding opacity" },
         { sectionId: "compositor", title: "Blur, Shadows, VFR & Tearing", keywords: "blur shadow vfr tearing resize" },
         { sectionId: "compositor", title: "Hyprland Animation Curve & Speed", keywords: "animations speed curve tactical snappy" },
         { sectionId: "displays", title: "Monitor Resolution, Scale & Rotation", keywords: "display monitor resolution refresh scale transform position xwayland" },
         { sectionId: "input", title: "Keyboard Layouts & Repeat Rate", keywords: "keyboard layout ru us de repeat rate delay" },
-        { sectionId: "input", title: "Pointer Sensitivity, Accel & Touchpad", keywords: "mouse pointer sensitivity flat adaptive touchpad tap natural scroll" },
+        { sectionId: "input", title: "Pointer Sensitivity, Cursor Size & Touchpad", keywords: "mouse pointer cursor size geometriclime sensitivity flat adaptive touchpad tap natural scroll" },
         { sectionId: "keybinds", title: "Default Apps ($terminal, $fileManager, $browser)", keywords: "terminal file manager browser ghostty dolphin firefox" },
         { sectionId: "keybinds", title: "Custom Keybind Builder & Super_L Opt-In", keywords: "keybind custom shortcut super bare" },
         { sectionId: "rules", title: "Window Rules Builder (hl.window_rule Lua)", keywords: "windowrule window_rule match class title float center pin lua" },
@@ -124,7 +124,13 @@ Item {
 
     onOpenChanged: {
         if (open) {
+            hubCard.focus = true
             hubCard.forceActiveFocus()
+        } else {
+            searchInput.unfocusInput()
+            hubCard.forceActiveFocus()
+            hubCard.focus = false
+            Tokens.dismissInputMethod()
         }
     }
 
@@ -269,6 +275,9 @@ Item {
                                             anchors.left: parent.left
                                             anchors.top: parent.top
                                             anchors.bottom: parent.bottom
+                                            anchors.leftMargin: Tokens.borderWidth
+                                            anchors.topMargin: Tokens.borderWidth
+                                            anchors.bottomMargin: Tokens.borderWidth
                                             width: 3
                                             color: Tokens.signal
                                         }
@@ -479,7 +488,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: (root.s && root.s.statusNote !== "") ? root.s.statusNote : "ISOLATED CONFIG // ~/.config/marathon-tactical/"
+                    text: (root.s && root.s.statusNote !== "") ? root.s.statusNote : "DOTFILES CONFIG // ~/.config/hypr + ~/.config/quickshell"
                     color: (root.s && root.s.errorMessage !== "") ? Tokens.alert : Tokens.muted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro

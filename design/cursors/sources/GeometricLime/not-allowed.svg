@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime not-allowed</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+</defs>
+<g id="stop" transform="translate(-765 -7)" filter="url(#shadow)"><rect xmlns="http://www.w3.org/2000/svg" x="814" y="78" width="158" height="114" rx="17" fill="#ff0808" stroke="#050505" stroke-width="3" /><rect xmlns="http://www.w3.org/2000/svg" x="837" y="57" width="112" height="156" rx="15" fill="#ff0808" stroke="#050505" stroke-width="3" /><rect xmlns="http://www.w3.org/2000/svg" x="839" y="80" width="108" height="110" rx="0" fill="#242424" stroke="#050505" stroke-width="3" /><path xmlns="http://www.w3.org/2000/svg" d="M873 97 932 156 915 173 855 114Z" fill="#ff0808" stroke="#050505" stroke-width="3" stroke-linejoin="round" /></g>
+</svg>

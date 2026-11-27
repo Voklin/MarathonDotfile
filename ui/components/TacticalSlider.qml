@@ -21,7 +21,7 @@ Rectangle {
 
     readonly property real clampedNorm: Math.max(0.0, Math.min(1.0, (value - minValue) / Math.max(0.0001, maxValue - minValue)))
 
-    activeFocusOnTab: enabledState
+    activeFocusOnTab: enabledState || activeFocus
     implicitWidth: 280
     implicitHeight: 54
     radius: Tokens.cornerRadius
@@ -46,8 +46,9 @@ Rectangle {
             spacing: Tokens.spaceSm
 
             Rectangle {
-                width: 22
-                height: 22
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                radius: Tokens.cornerRadius
                 color: iconMouse.containsMouse && root.enabledState ? Tokens.surfaceElevated : "transparent"
                 border.width: Tokens.borderWidth
                 border.color: root.enabledState ? Tokens.borderSubtle : "transparent"
@@ -80,7 +81,7 @@ Rectangle {
             }
 
             Text {
-                width: 52
+                Layout.preferredWidth: 52
                 horizontalAlignment: Text.AlignRight
                 text: !root.enabledState ? "N/A" : (root.mutedState ? "MUTE" : Math.round(root.value * 100) + "%")
                 color: !root.enabledState ? Tokens.textDisabled : (root.mutedState ? Tokens.alert : Tokens.signal)
@@ -93,7 +94,7 @@ Rectangle {
         Item {
             id: trackBox
             Layout.fillWidth: true
-            height: 16
+            Layout.preferredHeight: 16
 
             SegmentedMeter {
                 anchors.fill: parent

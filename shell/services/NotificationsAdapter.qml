@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -16,6 +17,17 @@ QtObject {
     property var timestampMap: ({})
     property string _ownerReply: ""
     property bool _ownerTimedOut: false
+    property int _selfPid: -1
+    property int _conflictPid: -1
+    property string _ownerUniqueName: ""
+
+    property FileView _selfPidView: FileView {
+        path: "/proc/self/stat"
+        printErrors: false
+        onLoaded: {
+            root._selfPid = Parsing.selfPidFromStat(root._selfPidView.text() || "")
+        }
+    }
 
     // Single notification daemon safety check: verify no competing daemon owns org.freedesktop.Notifications
     property Process ownerCheckProc: Process {
@@ -27,25 +39,91 @@ QtObject {
             }
         }
         onExited: function(code, _status) {
-            ownerTimeout.stop()
+            root.ownerTimeout.stop()
             root.loading = false
             root.available = !root._ownerTimedOut && Parsing.nameAvailable(code, root._ownerReply)
-            serverLoader.active = root.available
-            root.errorMessage = root.available ? "" : (root._ownerTimedOut ? "D-BUS OWNERSHIP CHECK TIMEOUT" : (code === 0 && root._ownerReply.trim() === "b true" ? "ANOTHER NOTIFICATION SERVER IS ACTIVE" : "D-BUS OWNERSHIP CHECK FAILED"))
+            root.serverLoader.active = root.available
+            if (root.available) {
+                root.errorMessage = ""
+                root._postCheckTimer.restart()
+            } else if (root._ownerTimedOut) {
+                root.errorMessage = "D-BUS OWNERSHIP CHECK TIMEOUT"
+            } else if (code === 0 && root._ownerReply.trim() === "b true") {
+                root.errorMessage = "ANOTHER NOTIFICATION SERVER IS ACTIVE"
+                if (!root._nameOwnerProc.running) root._nameOwnerProc.running = true
+            } else {
+                root.errorMessage = "D-BUS OWNERSHIP CHECK FAILED"
+            }
         }
     }
 
     property Timer ownerTimeout: Timer {
         interval: 2000
-        running: ownerCheckProc.running
+        running: root.ownerCheckProc.running
         repeat: false
         onTriggered: {
-            if (ownerCheckProc.running) {
+            if (root.ownerCheckProc.running) {
                 root._ownerTimedOut = true
-                ownerCheckProc.running = false
+                root.ownerCheckProc.running = false
                 root.loading = false
                 root.available = false
                 root.errorMessage = "D-BUS OWNERSHIP CHECK TIMEOUT"
+            }
+        }
+    }
+
+    property Timer _postCheckTimer: Timer {
+        interval: 800
+        repeat: false
+        running: false
+        onTriggered: {
+            if (root.available && !root._nameOwnerProc.running) {
+                root._nameOwnerProc.running = true
+            }
+        }
+    }
+
+    property Process _nameOwnerProc: Process {
+        command: ["busctl", "--user", "--timeout=2", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", "org.freedesktop.Notifications"]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._ownerUniqueName = Parsing.dbusOwnerName(0, text || "")
+            }
+        }
+        onExited: function(code, _status) {
+            if (code !== 0 || root._ownerUniqueName === "") return
+            root._ownerPidProc.command = ["busctl", "--user", "--timeout=2", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", root._ownerUniqueName]
+            root._ownerPidProc.running = true
+        }
+    }
+
+    property Process _ownerPidProc: Process {
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._conflictPid = Parsing.dbusUnixPid(0, text || "")
+            }
+        }
+        onExited: function(code, _status) {
+            if (code !== 0 || root._conflictPid <= 0) return
+            if (root._selfPid > 0 && root._conflictPid === root._selfPid) return
+            root.available = false
+            root.serverLoader.active = false
+            root.errorMessage = "ANOTHER NOTIFICATION SERVER IS ACTIVE (PID " + root._conflictPid + ")"
+            root._ownerCommProc.command = ["ps", "-p", String(root._conflictPid), "-o", "comm="]
+            root._ownerCommProc.running = true
+        }
+    }
+
+    property Process _ownerCommProc: Process {
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const comm = (text || "").trim()
+                if (comm !== "" && root._conflictPid > 0 && !root.available) {
+                    root.errorMessage = "CONFLICT: " + comm + " (PID " + root._conflictPid + ") OWNS NOTIFICATIONS"
+                }
             }
         }
     }
@@ -209,6 +287,23 @@ QtObject {
             }
         }
         actionInvoked(id, actionId)
+        dismissPopup(id)
+    }
+
+    function activate(id) {
+        var entry = findRawNotification(id)
+        if (!entry) return
+        var acts = entry.actions || []
+        for (var i = 0; i < acts.length; ++i) {
+            if (acts[i].id === "default") {
+                invokeAction(id, "default")
+                return
+            }
+        }
+        if (acts.length > 0) {
+            invokeAction(id, acts[0].id)
+            return
+        }
         dismissPopup(id)
     }
 

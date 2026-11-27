@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../tokens"
+import "../logic/DesktopParsing.js" as Parsing
 
 Item {
     id: root
@@ -49,6 +50,8 @@ Item {
             Layout.fillWidth: true
             compact: false
             showSelector: true
+            showMediaEditor: true
+            pickerBusy: root.s ? root.s.emblemPickerBusy : false
             reducedMotion: root.reducedMotion
             onEmblemSelected: function(emblemId) {
                 if (root.backend && root.backend.appearance) root.backend.appearance.setEmblem(emblemId)
@@ -57,8 +60,23 @@ Item {
             onNameEdited: function(nextName) {
                 if (root.backend && root.backend.appearance) root.backend.appearance.setRunnerName(nextName)
             }
-            onTitleEdited: function(nextTitle) {
-                if (root.backend && root.backend.appearance) root.backend.appearance.setRunnerTitle(nextTitle)
+            onPickIconRequested: {
+                if (root.s) root.s.browseEmblemIconFile()
+            }
+            onPickBannerRequested: {
+                if (root.s) root.s.browseEmblemBannerFile()
+            }
+            onClearIconRequested: {
+                if (root.s) root.s.clearEmblemCustomIcon()
+            }
+            onClearBannerRequested: {
+                if (root.s) root.s.clearEmblemCustomBanner()
+            }
+            onIconPathEdited: function(nextPath) {
+                if (root.s) root.s.selectEmblemIconFile(nextPath)
+            }
+            onBannerPathEdited: function(nextPath) {
+                if (root.s) root.s.selectEmblemBannerFile(nextPath)
             }
         }
 
@@ -497,21 +515,407 @@ Item {
         anchors.right: parent.right
         spacing: Tokens.spaceSm
 
+        property string wallFilter: ""
+        property int galleryLimit: 24
+
+        readonly property string activePreviewUrl: {
+            if (!root.s) return ""
+            if (root.s.wallpaperId === "grid-4k") return Qt.resolvedUrl("../../design/wallpapers/marathon-grid-3840x2160.png").toString()
+            if (root.s.wallpaperId === "grid-1080") return Qt.resolvedUrl("../../design/wallpapers/marathon-grid-1920x1080.png").toString()
+            if (root.s.wallpaperId === "lock-4k") return Qt.resolvedUrl("../../design/wallpapers/marathon-lock-3840x2160.png").toString()
+            if (root.s.wallpaperId === "custom" && root.s.customWallpaperPath !== "") return Parsing.toFileUrl(root.s.customWallpaperPath)
+            if (root.s.customWallpaperPath !== "") return Parsing.toFileUrl(root.s.customWallpaperPath)
+            return ""
+        }
+
+        readonly property var filteredWallpapers: {
+            var list = (root.s && root.s.wallpaperFiles) ? root.s.wallpaperFiles : []
+            var q = (wallFilter || "").trim().toLowerCase()
+            var out = []
+            for (var i = 0; i < list.length; ++i) {
+                var item = list[i]
+                if (!item) continue
+                if (q === ""
+                    || String(item.name || "").toLowerCase().indexOf(q) !== -1
+                    || String(item.folder || "").toLowerCase().indexOf(q) !== -1
+                    || String(item.path || "").toLowerCase().indexOf(q) !== -1) {
+                    out.push(item)
+                }
+            }
+            return out
+        }
+
+        readonly property var visibleWallpapers: {
+            return filteredWallpapers.slice(0, galleryLimit)
+        }
+
+        Connections {
+            target: root.s
+            function onCustomWallpaperPathChanged() {
+                if (root.s && customPathInput.text !== root.s.customWallpaperPath) {
+                    customPathInput.text = root.s.customWallpaperPath
+                }
+            }
+        }
+
         SettingsChoiceGroup {
             Layout.fillWidth: true
             label: "Desktop Backdrop Source"
             sublabel: root.s ? root.s.wallpaperId.toUpperCase() : "MATRIX"
-            highlighted: root.matches("wallpaper background grid matrix")
+            highlighted: root.matches("wallpaper background grid matrix custom external")
             selectedId: root.s ? root.s.wallpaperId : "matrix"
             options: [
                 { id: "matrix", label: "TACTICAL MATRIX" },
                 { id: "grid-4k", label: "MARATHON GRID 4K" },
                 { id: "grid-1080", label: "MARATHON GRID 1080P" },
                 { id: "lock-4k", label: "LOCK VECTOR 4K" },
-                { id: "solid", label: "SOLID VOID" }
+                { id: "custom", label: "CUSTOM IMAGE" },
+                { id: "solid", label: "SOLID VOID" },
+                { id: "external", label: "EXTERNAL // TRANSPARENT" }
             ]
             reducedMotion: root.reducedMotion
             onOptionSelected: function(id) { if (root.s) root.s.setSetting("wallpaperId", id) }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: customWallCol.implicitHeight + Tokens.spaceMd * 2
+            radius: Tokens.cornerRadius
+            color: root.matches("custom image picture photo gallery browse file") ? Tokens.surfaceElevated : Tokens.surface
+            border.width: Tokens.borderWidth
+            border.color: root.matches("custom image picture photo gallery browse file") ? Tokens.signal : Tokens.borderStrong
+
+            ColumnLayout {
+                id: customWallCol
+                anchors.fill: parent
+                anchors.margins: Tokens.spaceMd
+                spacing: Tokens.spaceSm
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spaceSm
+                    Text {
+                        Layout.fillWidth: true
+                        text: "CUSTOM WALLPAPER // LOCAL GALLERY"
+                        color: Tokens.signal
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.fontMicro
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    StatusPill {
+                        text: (root.s && root.s.wallpaperId === "custom" && root.s.customWallpaperPath !== "")
+                            ? "CUSTOM ACTIVE"
+                            : ((root.s && root.s.wallpaperFiles) ? (root.s.wallpaperFiles.length + " FILES") : "0 FILES")
+                        tone: (root.s && root.s.wallpaperId === "custom" && root.s.customWallpaperPath !== "") ? "signal" : "muted"
+                        showDot: !!(root.s && root.s.wallpaperId === "custom" && root.s.customWallpaperPath !== "")
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spaceSm
+
+                    Rectangle {
+                        Layout.preferredWidth: 160
+                        Layout.preferredHeight: 90
+                        radius: Tokens.cornerRadius
+                        color: Tokens.voidBg
+                        border.width: Tokens.borderWidth
+                        border.color: (root.s && root.s.wallpaperId === "custom") ? Tokens.signal : Tokens.borderStrong
+                        clip: true
+
+                        Image {
+                            id: activePreviewImg
+                            anchors.fill: parent
+                            anchors.margins: Tokens.borderWidth
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            sourceSize.width: 320
+                            sourceSize.height: 180
+                            source: secWallpaper.activePreviewUrl
+                            visible: source !== "" && status === Image.Ready
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            width: parent.width - Tokens.spaceSm * 2
+                            visible: !activePreviewImg.visible
+                            text: activePreviewImg.status === Image.Error
+                                ? "INVALID\nIMAGE"
+                                : (root.s && root.s.wallpaperId === "external" ? "EXTERNAL\nDAEMON" : "NO IMAGE\nSELECTED")
+                            color: activePreviewImg.status === Image.Error ? Tokens.alert : Tokens.muted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.fontMicro
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spaceXs
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: (root.s && root.s.customWallpaperPath !== "")
+                                ? ("ACTIVE FILE: " + root.s.customWallpaperPath.split("/").pop())
+                                : "SELECT ANY IMAGE FROM GALLERY OR FILE PICKER"
+                            color: Tokens.text
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.fontBody
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: (root.s && root.s.customWallpaperPath !== "")
+                                ? root.s.customWallpaperPath
+                                : "Saved inside settings.json and rendered cleanly across all monitors."
+                            color: Tokens.muted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.fontMicro
+                            elide: Text.ElideMiddle
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spaceXs
+
+                            TacticalButton {
+                                text: (root.s && root.s.wallpaperPickerBusy) ? "PICKER OPEN..." : "BROWSE FILE..."
+                                variant: "primary"
+                                implicitHeight: Tokens.controlHeightSm
+                                enabledState: !(root.s && root.s.wallpaperPickerBusy)
+                                reducedMotion: root.reducedMotion
+                                onClicked: if (root.s) root.s.browseWallpaperFile()
+                            }
+
+                            TacticalButton {
+                                text: "RESCAN"
+                                variant: "default"
+                                implicitHeight: Tokens.controlHeightSm
+                                reducedMotion: root.reducedMotion
+                                onClicked: if (root.s) root.s.refreshWallpapers()
+                            }
+
+                            TacticalButton {
+                                visible: !!(root.s && root.s.customWallpaperPath !== "" && root.s.wallpaperId !== "custom")
+                                text: "USE CUSTOM"
+                                variant: "default"
+                                implicitHeight: Tokens.controlHeightSm
+                                reducedMotion: root.reducedMotion
+                                onClicked: if (root.s) root.s.selectWallpaperFile(root.s.customWallpaperPath)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spaceXs
+
+                    TacticalTextField {
+                        id: customPathInput
+                        Layout.fillWidth: true
+                        promptPrefix: "PATH>"
+                        placeholderText: "/home/user/Изображения/Wallpapers/image.png"
+                        text: root.s ? root.s.customWallpaperPath : ""
+                        onTextSubmitted: if (root.s) root.s.selectWallpaperFile(customPathInput.text)
+                    }
+
+                    TacticalButton {
+                        text: "APPLY PATH"
+                        variant: "default"
+                        implicitHeight: Tokens.controlHeightLg
+                        enabledState: customPathInput.text.trim() !== ""
+                        reducedMotion: root.reducedMotion
+                        onClicked: if (root.s) root.s.selectWallpaperFile(customPathInput.text)
+                    }
+                }
+
+                TacticalTextField {
+                    id: gallerySearchInput
+                    Layout.fillWidth: true
+                    promptPrefix: "FIND>"
+                    placeholderText: "FILTER GALLERY BY FILENAME OR FOLDER..."
+                    text: secWallpaper.wallFilter
+                    onTextChanged: {
+                        secWallpaper.wallFilter = gallerySearchInput.text
+                        secWallpaper.galleryLimit = 24
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !!(root.s && root.s.wallpaperDirs && root.s.wallpaperDirs.length > 0)
+                    text: "FOLDERS: " + ((root.s && root.s.wallpaperDirs) ? root.s.wallpaperDirs.join("  ·  ") : "")
+                    color: Tokens.muted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: Tokens.fontMicro
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: secWallpaper.filteredWallpapers.length === 0
+                    text: "NO MATCHING WALLPAPERS FOUND IN SCANNED FOLDERS. USE BROWSE FILE... TO PICK ANY IMAGE."
+                    color: Tokens.muted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: Tokens.fontMicro
+                    wrapMode: Text.Wrap
+                }
+
+                GridLayout {
+                    id: galleryGrid
+                    Layout.fillWidth: true
+                    visible: secWallpaper.visibleWallpapers.length > 0
+                    columns: Math.max(2, Math.floor((width + Tokens.spaceXs) / 168))
+                    columnSpacing: Tokens.spaceXs
+                    rowSpacing: Tokens.spaceXs
+
+                    Repeater {
+                        model: secWallpaper.visibleWallpapers
+                        delegate: Rectangle {
+                            id: wallTile
+                            required property var modelData
+                            readonly property bool isActiveTile: !!(root.s
+                                && root.s.wallpaperId === "custom"
+                                && root.s.customWallpaperPath === wallTile.modelData.path)
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 112
+                            radius: Tokens.cornerRadius
+                            color: wallTile.isActiveTile
+                                ? Tokens.surfaceElevated
+                                : (tileMouse.containsMouse ? Tokens.surfacePressed : Tokens.voidBg)
+                            border.width: wallTile.isActiveTile ? Tokens.focusBorderWidth : Tokens.borderWidth
+                            border.color: wallTile.isActiveTile
+                                ? Tokens.signal
+                                : (tileMouse.containsMouse ? Tokens.borderStrong : Tokens.border)
+                            clip: true
+
+                            Image {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: tileMeta.top
+                                anchors.topMargin: wallTile.border.width
+                                anchors.leftMargin: wallTile.border.width
+                                anchors.rightMargin: wallTile.border.width
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                sourceSize.width: 240
+                                sourceSize.height: 135
+                                source: wallTile.modelData.url || Parsing.toFileUrl(wallTile.modelData.path)
+                            }
+
+                            Rectangle {
+                                visible: wallTile.isActiveTile
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.topMargin: Tokens.spaceXs
+                                anchors.rightMargin: Tokens.spaceXs
+                                width: activeBadgeTxt.implicitWidth + Tokens.spaceXs * 2
+                                height: activeBadgeTxt.implicitHeight + 2
+                                radius: Tokens.cornerRadius
+                                color: Tokens.signal
+
+                                Text {
+                                    id: activeBadgeTxt
+                                    anchors.centerIn: parent
+                                    text: "ACTIVE"
+                                    color: Tokens.textOnSignal
+                                    font.family: Tokens.fontMono
+                                    font.pixelSize: Tokens.fontMicro
+                                    font.bold: true
+                                }
+                            }
+
+                            Rectangle {
+                                id: tileMeta
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: wallTile.border.width
+                                anchors.rightMargin: wallTile.border.width
+                                anchors.bottomMargin: wallTile.border.width
+                                height: 32
+                                color: wallTile.isActiveTile ? Tokens.surfaceElevated : Tokens.surface
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Tokens.spaceXs
+                                    anchors.rightMargin: Tokens.spaceXs
+                                    anchors.topMargin: 2
+                                    anchors.bottomMargin: 2
+                                    spacing: 0
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: wallTile.modelData.name || ""
+                                        color: wallTile.isActiveTile ? Tokens.signal : Tokens.text
+                                        font.family: Tokens.fontMono
+                                        font.pixelSize: Tokens.fontMicro
+                                        font.bold: wallTile.isActiveTile
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: wallTile.modelData.folder || ""
+                                        color: Tokens.muted
+                                        font.family: Tokens.fontMono
+                                        font.pixelSize: Tokens.fontMicro
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: tileMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.s) root.s.selectWallpaperFile(wallTile.modelData.path)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: secWallpaper.filteredWallpapers.length > secWallpaper.galleryLimit
+                    spacing: Tokens.spaceSm
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "SHOWING " + secWallpaper.visibleWallpapers.length + " OF " + secWallpaper.filteredWallpapers.length + " WALLPAPERS"
+                        color: Tokens.muted
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.fontMicro
+                    }
+
+                    TacticalButton {
+                        text: "LOAD MORE (+24)"
+                        variant: "default"
+                        implicitHeight: Tokens.controlHeightSm
+                        reducedMotion: root.reducedMotion
+                        onClicked: secWallpaper.galleryLimit += 24
+                    }
+
+                    TacticalButton {
+                        text: "SHOW ALL"
+                        variant: "default"
+                        implicitHeight: Tokens.controlHeightSm
+                        reducedMotion: root.reducedMotion
+                        onClicked: secWallpaper.galleryLimit = secWallpaper.filteredWallpapers.length
+                    }
+                }
+            }
         }
 
         TacticalToggle {
@@ -571,20 +975,6 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: Tokens.spaceSm
-
-        SettingsChoiceGroup {
-            Layout.fillWidth: true
-            label: "Default Launcher Presentation"
-            sublabel: root.s ? root.s.launcherDefaultLayout.toUpperCase() : "LIST"
-            highlighted: root.matches("launcher list grid layout")
-            selectedId: root.s ? root.s.launcherDefaultLayout : "list"
-            options: [
-                { id: "list", label: "COMPACT LIST" },
-                { id: "grid", label: "VAULT MATRIX GRID" }
-            ]
-            reducedMotion: root.reducedMotion
-            onOptionSelected: function(id) { if (root.s) root.s.setSetting("launcherDefaultLayout", id) }
-        }
 
         TacticalToggle {
             Layout.fillWidth: true
@@ -761,6 +1151,20 @@ Item {
             checked: root.s ? root.s.lockShowHostSpecimen : true
             reducedMotion: root.reducedMotion
             onToggled: function(next) { if (root.s) root.s.setSetting("lockShowHostSpecimen", next) }
+        }
+
+        SettingsChoiceGroup {
+            Layout.fillWidth: true
+            label: "Lock Screen Backdrop"
+            sublabel: (root.s ? String(root.s.lockBackdropMode || "tactical").toUpperCase() : "TACTICAL")
+            selectedId: root.s ? (root.s.lockBackdropMode || "tactical") : "tactical"
+            options: [
+                { id: "tactical", label: "TACTICAL GRID" },
+                { id: "wallpaper", label: "SYNC WALLPAPER" },
+                { id: "screenshot", label: "BLURRED SCREENSHOT" }
+            ]
+            reducedMotion: root.reducedMotion
+            onOptionSelected: function(id) { if (root.s) root.s.setSetting("lockBackdropMode", id) }
         }
 
         TacticalToggle {

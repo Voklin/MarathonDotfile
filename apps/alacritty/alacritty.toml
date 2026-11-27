@@ -1,7 +1,7 @@
 # MARATHON Tactical — Alacritty Configuration
 
 [general]
-import = ["~/.config/marathon-tactical/apps/generated/alacritty-colors.toml"]
+import = ["~/.config/quickshell/apps/generated/alacritty-colors.toml"]
 
 [window]
 padding = { x = 12, y = 10 }

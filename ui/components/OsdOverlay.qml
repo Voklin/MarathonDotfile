@@ -60,6 +60,7 @@ Item {
     Rectangle {
         id: osdCard
         anchors.fill: parent
+        radius: Tokens.cornerRadius
         color: Tokens.surface
         border.width: Tokens.borderWidth
         border.color: root.muted ? Tokens.alert : Tokens.signal
@@ -102,7 +103,7 @@ Item {
                 }
 
                 Text {
-                    width: 44
+                    Layout.preferredWidth: 44
                     horizontalAlignment: Text.AlignRight
                     text: root.muted ? "MUTE" : (Math.round(root.level * 100) + "%")
                     color: root.muted ? Tokens.alert : Tokens.signal

@@ -17,7 +17,7 @@ Rectangle {
 
     readonly property bool hovered: mouseArea.containsMouse && enabledState
 
-    activeFocusOnTab: enabledState
+    activeFocusOnTab: enabledState || activeFocus
     implicitWidth: 220
     implicitHeight: sublabel !== "" ? 46 : Tokens.controlHeightLg
     radius: Tokens.radiusNone
@@ -73,8 +73,9 @@ Rectangle {
         }
 
         Rectangle {
-            width: 44
-            height: 20
+            Layout.preferredWidth: 44
+            Layout.preferredHeight: 20
+            radius: Tokens.cornerRadius
             color: !root.enabledState ? Tokens.surfacePressed : (root.checked ? Tokens.signal : Tokens.surfacePressed)
             border.width: Tokens.borderWidth
             border.color: !root.enabledState ? Tokens.borderSubtle : (root.checked ? Tokens.signal : Tokens.border)

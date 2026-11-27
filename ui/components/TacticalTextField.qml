@@ -21,6 +21,11 @@ Rectangle {
         input.forceActiveFocus()
     }
 
+    function unfocusInput() {
+        input.focus = false
+        Tokens.dismissInputMethod()
+    }
+
     function clearInput() {
         input.text = ""
         input.forceActiveFocus()
@@ -86,7 +91,9 @@ Rectangle {
                     selectedTextColor: Tokens.textOnSignal
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontBody
+                    font.letterSpacing: (root.passwordMode && input.text !== "") ? 3 : 0
                     echoMode: root.passwordMode ? TextInput.Password : TextInput.Normal
+                    passwordCharacter: "\u25A0"
                     clip: true
                     onAccepted: root.textSubmitted()
                     Keys.onEscapePressed: function(event) {

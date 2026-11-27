@@ -3,17 +3,20 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../../ui/tokens"
+import "../../ui/logic/DesktopParsing.js" as Parsing
+import "../../ui/logic/HyprLua.js" as HyprLua
 
 QtObject {
     id: root
 
     readonly property string _xdgConfigHome: {
         var xdg = Quickshell.env("XDG_CONFIG_HOME")
-        if (xdg && String(xdg) !== "") return String(xdg)
+        if (xdg && String(xdg) !== "") return String(xdg).replace(/\/+$/, "")
         var home = Quickshell.env("HOME")
-        return (home && String(home) !== "" ? String(home) : "/tmp") + "/.config"
+        return ((home && String(home) !== "" ? String(home) : "/tmp") + "/.config")
     }
-    readonly property string _marathonRoot: _xdgConfigHome + "/marathon-tactical"
+    readonly property string _quickshellRoot: _xdgConfigHome + "/quickshell"
+    readonly property string _hyprRoot: _xdgConfigHome + "/hypr"
 
     property bool available: true
     property bool loading: true
@@ -22,8 +25,8 @@ QtObject {
     property string statusNote: "SETTINGS ADAPTER INITIALIZING..."
     property string activeSection: "profile"
     property string searchQuery: ""
-    property string settingsFilePath: _marathonRoot + "/settings.json"
-    property string hyprOverridePath: _marathonRoot + "/hypr/user-settings.lua"
+    property string settingsFilePath: _quickshellRoot + "/settings.json"
+    property string hyprOverridePath: _hyprRoot + "/user-settings.lua"
 
     property var hostSpecs: ({
         hostname: "cachyos",
@@ -54,10 +57,17 @@ QtObject {
     // Appearance & Wallpaper
     property string surfaceTheme: "TACTICAL"
     property string customAccentHex: ""
+    property string customEmblemIconPath: ""
+    property string customEmblemBannerPath: ""
+    property bool emblemPickerBusy: false
     property int cornerRadius: 0
     property int borderThickness: 1
     property real motionMultiplier: 1.0
     property string wallpaperId: "matrix"
+    property string customWallpaperPath: ""
+    property var wallpaperFiles: []
+    property var wallpaperDirs: []
+    property bool wallpaperPickerBusy: false
     property bool backdropMatrixEnabled: true
     property real backdropMatrixOpacity: 0.42
     property real backdropDim: 0.0
@@ -76,6 +86,7 @@ QtObject {
     property bool osdEnabled: true
     property int osdDurationMs: 1600
     property bool lockShowHostSpecimen: true
+    property string lockBackdropMode: "tactical"
     property int idleLockMinutes: 10
     property int idleDpmsMinutes: 15
     property bool confirmPowerActions: true
@@ -102,7 +113,7 @@ QtObject {
     property bool xwaylandForceZeroScaling: true
 
     // Input & Peripherals
-    property string kbLayout: "us"
+    property string kbLayout: "us,ru"
     property string kbVariant: ""
     property string kbOptions: "grp:alt_shift_toggle"
     property int repeatRate: 35
@@ -110,10 +121,14 @@ QtObject {
     property real pointerSensitivity: 0.0
     property string accelProfile: "flat"
     property int followMouse: 1
+    property int cursorSize: 32
     property bool touchpadNaturalScroll: false
     property bool touchpadDisableWhileTyping: true
     property bool touchpadTapToClick: true
     property bool touchpadMiddleEmulation: false
+
+    property bool reducedMotion: false
+    property bool hudAutoHideOnFullscreen: true
 
     // Keybinds & Default Apps
     property string defaultTerminal: "ghostty"
@@ -124,7 +139,7 @@ QtObject {
     property string defaultImageViewer: "imv"
     property string defaultPdfViewer: "zathura"
     property string defaultSystemMonitor: "btop"
-    property bool bareSuperLauncher: false
+    property bool bareSuperLauncher: true
 
     readonly property var keybindCatalog: [
         { category: "SHELL", chord: "SUPER + ,", action: "Toggle Settings Hub", target: "marathon-tactical:settings" },
@@ -132,23 +147,26 @@ QtObject {
         { category: "SHELL", chord: "SUPER + C", action: "Toggle Control Center", target: "marathon-tactical:control-center" },
         { category: "SHELL", chord: "SUPER + N", action: "Toggle Notification Center", target: "marathon-tactical:notifications" },
         { category: "SHELL", chord: "SUPER + X", action: "Toggle Session Menu", target: "marathon-tactical:session" },
-        { category: "SHELL", chord: "SUPER + SHIFT + V", action: "Toggle Clipboard Vault (cliphist)", target: "marathon-tactical:clipboard" },
+        { category: "SHELL", chord: "SUPER + V", action: "Toggle Clipboard Vault (cliphist)", target: "marathon-tactical:clipboard" },
+        { category: "SHELL", chord: "ALT + TAB", action: "Windows-Style MRU Switcher (Release Alt to Switch)", target: "marathon-tactical:switcher-next" },
         { category: "SHELL", chord: "PRINT / SUPER+SHIFT+S", action: "Capture Suite & Color Picker", target: "marathon-tactical:capture" },
-        { category: "SHELL", chord: "SUPER + M", action: "System Monitor & Audio Mixer", target: "marathon-tactical:sysmon" },
+        { category: "SHELL", chord: "SUPER + M / CTRL+SHIFT+ESC", action: "Task Manager, System Monitor & Audio Mixer", target: "marathon-tactical:sysmon" },
         { category: "SHELL", chord: "SUPER + A", action: "Calendar, Pomodoro & Scratchpad", target: "marathon-tactical:calendar" },
         { category: "SHELL", chord: "SUPER + / (or F1)", action: "Keybinds Briefing & Quick-Start", target: "marathon-tactical:cheatsheet" },
         { category: "SHELL", chord: "SUPER + SHIFT + N", action: "Toggle Night Light (hyprsunset)", target: "marathon-tactical:nightlight" },
         { category: "SHELL", chord: "SUPER + L", action: "Lock Workstation (hyprlock)", target: "exec hyprlock" },
-        { category: "SHELL", chord: "SUPER + SHIFT + R", action: "Reload Quickshell", target: "pkill -x quickshell; quickshell" },
+        { category: "SHELL", chord: "SUPER + SHIFT + R", action: "Reload Quickshell", target: "scripts/shell-ctl.sh restart" },
         { category: "APPS", chord: "SUPER + RETURN", action: "Launch Terminal", target: "$terminal" },
         { category: "APPS", chord: "SUPER + E", action: "Launch File Manager", target: "$fileManager" },
         { category: "APPS", chord: "SUPER + B", action: "Launch Browser", target: "$browser" },
-        { category: "APPS", chord: "SUPER + T", action: "Launch TUI File Manager (yazi)", target: "$terminal -e yazi" },
+        { category: "APPS", chord: "SUPER + T", action: "Launch Terminal", target: "$terminal" },
         { category: "TILING", chord: "SUPER + Q", action: "Close Active Window", target: "killactive" },
-        { category: "TILING", chord: "SUPER + V", action: "Toggle Floating Mode", target: "togglefloating" },
+        { category: "TILING", chord: "SUPER + W / SHIFT+SPACE", action: "Toggle Floating Mode (also in HUD)", target: "togglefloating" },
         { category: "TILING", chord: "SUPER + F", action: "Fullscreen (Auto-Hide HUD)", target: "fullscreen, 0" },
         { category: "TILING", chord: "SUPER + P / S", action: "Pseudo / Toggle Split", target: "pseudo / togglesplit" },
         { category: "WORKSPACES", chord: "SUPER + 1..9", action: "Switch Workspace 1..9", target: "workspace 1..9" },
+        { category: "WORKSPACES", chord: "SUPER + LEFT / RIGHT", action: "Flip Prev / Next Workspace", target: "workspace r-1 / r+1" },
+        { category: "WORKSPACES", chord: "SUPER + SCROLL", action: "Cycle Monitor Workspaces", target: "workspace r-1 / r+1" },
         { category: "WORKSPACES", chord: "SUPER + SHIFT + 1..9", action: "Move Window to Workspace", target: "movetoworkspace 1..9" },
         { category: "HARDWARE", chord: "XF86AudioRaise/Lower/Mute", action: "PipeWire Volume & OSD", target: "wpctl" },
         { category: "HARDWARE", chord: "XF86MonBrightnessUp/Down", action: "Backlight & OSD", target: "brightnessctl" }
@@ -162,12 +180,14 @@ QtObject {
         { name: "marathon-float-dialogs", matchExpr: "match = { title = \"^(Open File|Save File|Confirm|Preferences|Settings)$\" }", effect: "float = true, center = true" },
         { name: "marathon-pip", matchExpr: "match = { title = \"^(Picture-in-Picture|Picture in picture)$\" }", effect: "float = true, pin = true" },
         { name: "marathon-fullscreen-idleinhibit", matchExpr: "match = { fullscreen = true }", effect: "idle_inhibit = \"focus\"" },
+        { name: "marathon-suppress-auto-maximize", matchExpr: "match = { class = \".*\" }", effect: "suppress_event = \"maximize\"" },
+        { name: "marathon-terminal-suppress-fullscreen", matchExpr: "match = { class = \"^(kitty|ghostty|Alacritty|foot|dolphin)$\" }", effect: "suppress_event = \"maximize fullscreen\"" },
         { name: "marathon-shell-layers", matchExpr: "hl.layer_rule match = { namespace = \"^marathon-(hud|launcher|...|settings)$\" }", effect: "no_anim = true, blur = false" }
     ]
 
     property var customWindowRules: []
     property var autostartItems: []
-    property var envVars: [{ id: "env-1", key: "XCURSOR_SIZE", value: "24", enabled: true }]
+    property var envVars: [{ id: "env-1", key: "XCURSOR_SIZE", value: "32", enabled: true }]
     property string gpuRenderMode: "auto"
     property var gpuDevices: []
     property string generatedHyprConf: ""
@@ -184,6 +204,107 @@ QtObject {
     ]
 
     property bool _dirReady: false
+    property bool _applyingPayload: false
+    property bool _pendingLockEmblemSync: false
+    property bool _luaLatched: false
+    property bool _luaConfigExists: false
+    readonly property bool _useLua: Hyprland.usingLua || _luaLatched || _luaConfigExists
+    property bool _pendingHyprReload: false
+    property bool _pendingIdleReload: false
+    property string _emblemPickKind: ""
+    property string _pickedEmblemStdout: ""
+
+    property Process _luaProbe: Process {
+        command: ["test", "-f", root._hyprRoot + "/hyprland.lua"]
+        running: true
+        onExited: function(code, _status) {
+            if (code === 0) root._luaConfigExists = true
+        }
+    }
+
+    property string _pickedWallpaperStdout: ""
+
+    function _scriptPath(name) {
+        var resolved = Qt.resolvedUrl("../../scripts/" + name).toString()
+        if (resolved.indexOf("file://") === 0) return decodeURIComponent(resolved.slice(7))
+        var sp = Quickshell.shellPath("scripts/" + name)
+        if (sp && String(sp) !== "") return String(sp)
+        return root._quickshellRoot + "/scripts/" + name
+    }
+
+    property Process wallpaperScanProc: Process {
+        command: ["bash", root._scriptPath("wallpaper-ctl.sh"), "scan"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var parsed = Parsing.parseWallpaperScan(text)
+                root.wallpaperDirs = parsed.dirs
+                root.wallpaperFiles = parsed.files
+            }
+        }
+    }
+
+    property Process wallpaperPickProc: Process {
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._pickedWallpaperStdout = String(text || "").trim()
+            }
+        }
+        onExited: function(code, _status) {
+            root.wallpaperPickerBusy = false
+            var picked = (root._pickedWallpaperStdout || "").trim()
+            root._pickedWallpaperStdout = ""
+            if (code === 0 && picked !== "") {
+                root.selectWallpaperFile(picked)
+            } else if (code === 127) {
+                root.statusNote = "INSTALL KDIALOG OR ZENITY FOR FILE PICKER"
+            } else if (code !== 0 && code !== 1) {
+                root.statusNote = "WALLPAPER PICKER EXIT " + code
+            }
+        }
+    }
+
+    property Process emblemPickProc: Process {
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._pickedEmblemStdout = String(text || "").trim()
+            }
+        }
+        onExited: function(code, _status) {
+            var kind = root._emblemPickKind
+            var picked = (root._pickedEmblemStdout || "").trim()
+            root._emblemPickKind = ""
+            root._pickedEmblemStdout = ""
+            root.emblemPickerBusy = false
+            if (code === 0 && picked !== "") {
+                if (kind === "banner") root.selectEmblemBannerFile(picked)
+                else root.selectEmblemIconFile(picked)
+            } else if (code === 127) {
+                root.statusNote = "INSTALL KDIALOG OR ZENITY FOR FILE PICKER"
+            } else if (code !== 0 && code !== 1) {
+                root.statusNote = "EMBLEM PICKER EXIT " + code
+            }
+        }
+    }
+
+    property Process lockEmblemSyncProc: Process {
+        running: false
+        onExited: function(_code, _status) {
+            if (root._pendingLockEmblemSync) {
+                root._pendingLockEmblemSync = false
+                root._syncLockEmblemAssets()
+            }
+        }
+    }
+
+    property Connections _hyprLuaConn: Connections {
+        target: Hyprland
+        function onUsingLuaChanged() {
+            if (Hyprland.usingLua) root._luaLatched = true
+        }
+    }
 
     property Connections _tokensConn: Connections {
         target: Tokens
@@ -191,19 +312,42 @@ QtObject {
             root._rebuildHyprConf()
             root._rebuildAppThemes()
             root._persistAppThemes()
+            root._persistLockAndIdleConfigs()
         }
         function onBackgroundChanged() {
             root._rebuildAppThemes()
             root._persistAppThemes()
+            root._persistLockAndIdleConfigs()
+        }
+        function onEmblemIdChanged() {
+            if (root._applyingPayload || !root._dirReady) return
+            settingsFileView.setText(root.exportSettingsJson())
+            root._persistLockAndIdleConfigs()
+        }
+        function onRunnerNameChanged() {
+            if (root._applyingPayload || !root._dirReady) return
+            settingsFileView.setText(root.exportSettingsJson())
+        }
+        function onCustomEmblemIconPathChanged() {
+            root.customEmblemIconPath = Tokens.customEmblemIconPath
+            if (root._applyingPayload || !root._dirReady) return
+            settingsFileView.setText(root.exportSettingsJson())
+            root._persistLockAndIdleConfigs()
+        }
+        function onCustomEmblemBannerPathChanged() {
+            root.customEmblemBannerPath = Tokens.customEmblemBannerPath
+            if (root._applyingPayload || !root._dirReady) return
+            settingsFileView.setText(root.exportSettingsJson())
+            root._persistLockAndIdleConfigs()
         }
     }
 
     signal settingsApplied(string section, string message)
     signal sectionReset(string section)
 
-    // Ensure isolated target dirs exist (~/.config/marathon-tactical/{hypr,apps/generated})
+    // Ensure standard target dirs exist (~/.config/quickshell/{apps/generated}, ~/.config/hypr)
     property Process ensureDirProc: Process {
-        command: ["mkdir", "-p", root._marathonRoot, root._marathonRoot + "/hypr", root._marathonRoot + "/apps/generated"]
+        command: ["mkdir", "-p", root._quickshellRoot, root._hyprRoot, root._quickshellRoot + "/apps/generated"]
         running: true
         onExited: function(code, _status) {
             root._dirReady = (code === 0)
@@ -214,15 +358,17 @@ QtObject {
     property FileView settingsFileView: FileView {
         path: root.settingsFilePath
         atomicWrites: true
+        printErrors: false
         onLoaded: {
             root._applyJsonPayload(settingsFileView.text())
             root.loading = false
-            root.statusNote = "SETTINGS LOADED FROM ISOLATED CONFIG"
+            root.statusNote = "SETTINGS LOADED FROM CONFIG"
         }
         onLoadFailed: function(_err) {
             root.loading = false
             root._syncVisualTokens()
             root._rebuildHyprConf()
+            root._persistLockAndIdleConfigs()
             root.statusNote = "USING DEFAULTS (FIRST LAUNCH)"
         }
     }
@@ -230,19 +376,91 @@ QtObject {
     property FileView hyprConfView: FileView {
         path: root.hyprOverridePath
         atomicWrites: true
+        onSaved: {
+            if (root._pendingHyprReload) {
+                root._pendingHyprReload = false
+                _reloadDebounceTimer.restart()
+            }
+        }
         onSaveFailed: function(_err) {
+            root._pendingHyprReload = false
             root.errorMessage = "FAILED WRITING " + root.hyprOverridePath
         }
     }
 
-    property FileView ghosttyThemeView: FileView { path: root._marathonRoot + "/apps/generated/ghostty-colors"; atomicWrites: true }
-    property FileView kittyThemeView: FileView { path: root._marathonRoot + "/apps/generated/kitty-colors.conf"; atomicWrites: true }
-    property FileView alacrittyThemeView: FileView { path: root._marathonRoot + "/apps/generated/alacritty-colors.toml"; atomicWrites: true }
-    property FileView footThemeView: FileView { path: root._marathonRoot + "/apps/generated/foot-colors.ini"; atomicWrites: true }
-    property FileView btopThemeView: FileView { path: root._marathonRoot + "/apps/generated/btop-marathon.theme"; atomicWrites: true }
-    property FileView yaziThemeView: FileView { path: root._marathonRoot + "/apps/generated/yazi-colors.toml"; atomicWrites: true }
-    property FileView gtkThemeView: FileView { path: root._marathonRoot + "/apps/generated/gtk-colors.css"; atomicWrites: true }
-    property FileView qt6ctThemeView: FileView { path: root._marathonRoot + "/apps/generated/qt6ct-colors.conf"; atomicWrites: true }
+    property FileView hypridleView: FileView {
+        path: root._hyprRoot + "/hypridle.conf"
+        atomicWrites: true
+        printErrors: false
+        onSaved: {
+            if (root._pendingIdleReload) {
+                root._pendingIdleReload = false
+                _idleReloadDebounceTimer.restart()
+            }
+        }
+        onSaveFailed: function(_err) {
+            root._pendingIdleReload = false
+            root.errorMessage = "FAILED WRITING " + root._hyprRoot + "/hypridle.conf"
+        }
+    }
+
+    property FileView hyprlockThemeView: FileView {
+        path: root._hyprRoot + "/hyprlock-theme.conf"
+        atomicWrites: true
+        printErrors: false
+        onSaveFailed: function(_err) {
+            root.errorMessage = "FAILED WRITING " + root._hyprRoot + "/hyprlock-theme.conf"
+        }
+    }
+
+    property Process idleReloadProc: Process {
+        command: ["bash", root._scriptPath("idle-ctl.sh"), "reload"]
+        running: false
+        onExited: function(code, _status) {
+            if (code !== 0) {
+                root.statusNote = "SAVED HYPRIDLE (RELOAD EXIT " + code + ")"
+            }
+        }
+    }
+
+    property Timer _idleReloadDebounceTimer: Timer {
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (Hyprland.workspaces !== null && !idleReloadProc.running) {
+                idleReloadProc.running = true
+            }
+        }
+    }
+
+    property Process hyprReloadProc: Process {
+        command: ["hyprctl", "reload"]
+        running: false
+        onExited: function(code, _status) {
+            if (code !== 0) {
+                root.statusNote = "SAVED CONFIG (HYPRCTL RELOAD EXIT " + code + ")"
+            }
+        }
+    }
+
+    property Timer _reloadDebounceTimer: Timer {
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (Hyprland.workspaces !== null && !hyprReloadProc.running) {
+                hyprReloadProc.running = true
+            }
+        }
+    }
+
+    property FileView ghosttyThemeView: FileView { path: root._quickshellRoot + "/apps/generated/ghostty-colors"; atomicWrites: true }
+    property FileView kittyThemeView: FileView { path: root._quickshellRoot + "/apps/generated/kitty-colors.conf"; atomicWrites: true }
+    property FileView alacrittyThemeView: FileView { path: root._quickshellRoot + "/apps/generated/alacritty-colors.toml"; atomicWrites: true }
+    property FileView footThemeView: FileView { path: root._quickshellRoot + "/apps/generated/foot-colors.ini"; atomicWrites: true }
+    property FileView btopThemeView: FileView { path: root._quickshellRoot + "/apps/generated/btop-marathon.theme"; atomicWrites: true }
+    property FileView yaziThemeView: FileView { path: root._quickshellRoot + "/apps/generated/yazi-colors.toml"; atomicWrites: true }
+    property FileView gtkThemeView: FileView { path: root._quickshellRoot + "/apps/generated/gtk-colors.css"; atomicWrites: true }
+    property FileView qt6ctThemeView: FileView { path: root._quickshellRoot + "/apps/generated/qt6ct-colors.conf"; atomicWrites: true }
 
     // One-shot Linux hardware & OS specimen probes (zero polling)
     property Process hostNameProc: Process {
@@ -388,6 +606,17 @@ QtObject {
         }
     }
 
+    property Process cursorApplyProc: Process {
+        running: false
+    }
+
+    function _applyCursorLive() {
+        if (Hyprland.workspaces === null || cursorApplyProc.running) return
+        var sz = Math.max(16, Math.min(64, Number(cursorSize || 32)))
+        cursorApplyProc.command = ["hyprctl", "setcursor", "GeometricLime", String(sz)]
+        cursorApplyProc.running = true
+    }
+
     function _colorToHyprRgba(c) {
         function hx(v) {
             var n = Math.max(0, Math.min(255, Math.round(v * 255)))
@@ -404,9 +633,8 @@ QtObject {
     function _rebuildHyprConf() {
         var lines = [
             "-- ==============================================================================",
-            "-- MARATHON Tactical — GUI Settings Hub Isolated Overrides (Lua API)",
-            "-- Auto-generated inside ~/.config/marathon-tactical/hypr/user-settings.lua",
-            "-- NEVER modifies ~/.config/hypr/",
+            "-- MARATHON Tactical — GUI Settings Hub Overrides (Lua API)",
+            "-- Auto-generated inside ~/.config/hypr/user-settings.lua",
             "-- ==============================================================================",
             "",
             "local M = _G.MARATHON or { apps = {} }",
@@ -442,15 +670,17 @@ QtObject {
             "            enabled = " + (hyprBlurEnabled ? "true" : "false") + ",",
             "        },",
             "    },",
-            "    misc = {",
+            "    debug = {",
             "        vfr = " + (hyprVfrEnabled ? "true" : "false") + ",",
+            "    },",
+            "    misc = {",
             "        background_color = " + _luaQuote(_colorToHyprRgba(Tokens.background)) + ",",
             "    },",
             "    animations = {",
             "        enabled = " + (hyprAnimationsEnabled ? "true" : "false") + ",",
             "    },",
             "    input = {",
-            "        kb_layout = " + _luaQuote(kbLayout || "us") + ",",
+            "        kb_layout = " + _luaQuote(kbLayout || "us,ru") + ",",
             "        kb_variant = " + _luaQuote(kbVariant || "") + ",",
             "        kb_options = " + _luaQuote(kbOptions || "") + ",",
             "        repeat_rate = " + repeatRate + ",",
@@ -461,7 +691,7 @@ QtObject {
             "        touchpad = {",
             "            natural_scroll = " + (touchpadNaturalScroll ? "true" : "false") + ",",
             "            disable_while_typing = " + (touchpadDisableWhileTyping ? "true" : "false") + ",",
-            "            [\"tap-to-click\"] = " + (touchpadTapToClick ? "true" : "false") + ",",
+            "            tap_to_click = " + (touchpadTapToClick ? "true" : "false") + ",",
             "            middle_button_emulation = " + (touchpadMiddleEmulation ? "true" : "false") + ",",
             "        },",
             "    },",
@@ -470,6 +700,15 @@ QtObject {
             "    },",
             "})"
         ]
+
+        var animLines = HyprLua.animationConfigLines(hyprAnimationsEnabled, hyprAnimStyle, hyprAnimationSpeed)
+        if (animLines.length > 0) {
+            lines.push("")
+            lines.push("-- Compositor Animation Curves")
+            for (var ai = 0; ai < animLines.length; ++ai) {
+                lines.push(animLines[ai])
+            }
+        }
 
         if (displayConfigs && displayConfigs.length > 0) {
             lines.push("")
@@ -496,16 +735,7 @@ QtObject {
             for (var k = 0; k < customKeybinds.length; ++k) {
                 var kb = customKeybinds[k]
                 if (!kb.enabled) continue
-                var modTokens = String(kb.mods || "SUPER").trim().split(/[\s+]+/)
-                var chordStr = modTokens.join(" + ") + " + " + String(kb.key || "")
-                if (kb.dispatcher === "exec") {
-                    lines.push("hl.bind(" + _luaQuote(chordStr) + ", hl.dsp.exec_cmd(" + _luaQuote(kb.arg) + "))")
-                } else if (kb.dispatcher === "global") {
-                    lines.push("hl.bind(" + _luaQuote(chordStr) + ", hl.dsp.global(" + _luaQuote(kb.arg) + "))")
-                } else {
-                    var rawCmd = "hyprctl dispatch " + kb.dispatcher + (kb.arg !== "" ? (" " + kb.arg) : "")
-                    lines.push("hl.bind(" + _luaQuote(chordStr) + ", hl.dsp.exec_cmd(" + _luaQuote(rawCmd) + "))")
-                }
+                lines.push(HyprLua.customKeybindLine(kb))
             }
         }
 
@@ -534,6 +764,11 @@ QtObject {
                 lines.push("hl.env(" + _luaQuote(ev.key) + ", " + _luaQuote(ev.value) + ")")
             }
         }
+
+        lines.push("")
+        lines.push("-- Cursor Size")
+        lines.push("hl.env(\"XCURSOR_SIZE\", " + _luaQuote(String(cursorSize)) + ")")
+        lines.push("hl.env(\"HYPRCURSOR_SIZE\", " + _luaQuote(String(cursorSize)) + ")")
 
         if (autostartItems && autostartItems.length > 0) {
             lines.push("")
@@ -796,6 +1031,60 @@ QtObject {
         ].join("\n")
     }
 
+    function _syncLockEmblemAssets() {
+        if (!_dirReady) return
+        if (lockEmblemSyncProc.running) {
+            _pendingLockEmblemSync = true
+            return
+        }
+        var pal = Tokens.paletteSnapshot()
+        var outIcon = root._hyprRoot + "/lock-emblem.png"
+        var outBanner = root._hyprRoot + "/lock-emblem-banner.png"
+        lockEmblemSyncProc.command = [
+            "bash",
+            _scriptPath("emblem-ctl.sh"),
+            "prepare-lock",
+            outIcon,
+            Tokens.emblemId || "U73_CRUCIFORM",
+            Tokens.customEmblemIconPath || root.customEmblemIconPath || "",
+            pal.signal,
+            pal.background,
+            pal.surface,
+            pal.text,
+            pal.muted,
+            outBanner,
+            Tokens.customEmblemBannerPath || root.customEmblemBannerPath || ""
+        ]
+        lockEmblemSyncProc.running = true
+    }
+
+    function _persistLockAndIdleConfigs() {
+        if (!_dirReady) return
+        _syncLockEmblemAssets()
+        var pal = Tokens.paletteSnapshot()
+        hyprlockThemeView.setText(Parsing.buildHyprlockThemeConf({
+            lockBackdropMode: lockBackdropMode,
+            customWallpaperPath: customWallpaperPath,
+            wallpaperId: wallpaperId,
+            lockShowHostSpecimen: lockShowHostSpecimen,
+            signalHex: pal.signal,
+            signalMutedHex: pal.signalMuted,
+            textOnSignalHex: pal.textOnSignal,
+            bgHex: pal.background,
+            surfaceHex: pal.surface,
+            surfacePressedHex: pal.surfacePressed,
+            borderHex: pal.border,
+            borderStrongHex: pal.borderStrong,
+            textHex: pal.text,
+            mutedHex: pal.muted,
+            alertHex: pal.alert,
+            quickshellRoot: _quickshellRoot,
+            lockEmblemPath: root._hyprRoot + "/lock-emblem.png",
+            lockEmblemBannerPath: root._hyprRoot + "/lock-emblem-banner.png"
+        }))
+        hypridleView.setText(Parsing.buildHypridleConf(idleLockMinutes, idleDpmsMinutes, _hyprRoot + "/hyprlock.conf"))
+    }
+
     function _persistAppThemes() {
         if (!_dirReady || !appThemeSyncEnabled) return
         var m = _buildAppThemeMap()
@@ -819,6 +1108,7 @@ QtObject {
     }
 
     function _applyJsonPayload(rawText) {
+        _applyingPayload = true
         try {
             var data = JSON.parse(rawText || "{}")
             if (typeof data !== "object" || data === null) return
@@ -828,37 +1118,108 @@ QtObject {
                 if (k === "factionId") Tokens.setFaction(data[k])
                 else if (k === "emblemId") Tokens.setEmblem(data[k])
                 else if (k === "runnerName") Tokens.setRunnerName(data[k])
-                else if (k === "runnerTitle") Tokens.setRunnerTitle(data[k])
+                else if (k === "customEmblemIconPath") {
+                    customEmblemIconPath = String(data[k] || "")
+                    Tokens.setCustomEmblemIcon(customEmblemIconPath)
+                } else if (k === "customEmblemBannerPath") {
+                    customEmblemBannerPath = String(data[k] || "")
+                    Tokens.setCustomEmblemBanner(customEmblemBannerPath)
+                } else if (k === "runnerTitle") { /* legacy field ignored */ }
                 else if (root.hasOwnProperty(k)) root[k] = data[k]
             }
             _syncVisualTokens()
             _rebuildHyprConf()
             _rebuildAppThemes()
+            _persistLockAndIdleConfigs()
+            _applyCursorLive()
         } catch (_e) {
+        } finally {
+            _applyingPayload = false
         }
     }
 
     function _dispatchLiveKeywords() {
         if (Hyprland.workspaces === null || hyprApplyProc.running) return
+        if (root._useLua) {
+            var evalLua = HyprLua.configEvalLua({
+                general: {
+                    gaps_in: hyprGapsIn,
+                    gaps_out: hyprGapsOut,
+                    border_size: hyprBorderSize,
+                    "col.active_border": _colorToHyprRgba(Tokens.signal),
+                    "col.inactive_border": _colorToHyprRgba(Tokens.border),
+                    resize_on_border: !!hyprResizeOnBorder,
+                    allow_tearing: !!hyprAllowTearing,
+                    layout: hyprLayout
+                },
+                decoration: {
+                    rounding: hyprRounding,
+                    active_opacity: Number(hyprActiveOpacity.toFixed(2)),
+                    inactive_opacity: Number(hyprInactiveOpacity.toFixed(2)),
+                    blur: { enabled: !!hyprBlurEnabled },
+                    shadow: { enabled: !!hyprShadowEnabled }
+                },
+                debug: {
+                    vfr: !!hyprVfrEnabled
+                },
+                misc: {
+                    background_color: _colorToHyprRgba(Tokens.background)
+                },
+                animations: { enabled: !!hyprAnimationsEnabled },
+                input: {
+                    kb_layout: kbLayout || "us,ru",
+                    kb_variant: kbVariant || "",
+                    kb_options: kbOptions || "",
+                    repeat_rate: repeatRate,
+                    repeat_delay: repeatDelay,
+                    follow_mouse: followMouse,
+                    sensitivity: Number(pointerSensitivity.toFixed(2)),
+                    accel_profile: accelProfile,
+                    touchpad: {
+                        natural_scroll: !!touchpadNaturalScroll,
+                        disable_while_typing: !!touchpadDisableWhileTyping,
+                        tap_to_click: !!touchpadTapToClick,
+                        middle_button_emulation: !!touchpadMiddleEmulation
+                    }
+                },
+                xwayland: {
+                    force_zero_scaling: !!xwaylandForceZeroScaling
+                }
+            })
+            hyprApplyProc.command = ["hyprctl", "eval", evalLua]
+            hyprApplyProc.running = true
+            return
+        }
         var cmds = [
             "keyword general:gaps_in " + hyprGapsIn,
             "keyword general:gaps_out " + hyprGapsOut,
             "keyword general:border_size " + hyprBorderSize,
             "keyword general:col.active_border " + _colorToHyprRgba(Tokens.signal),
             "keyword general:col.inactive_border " + _colorToHyprRgba(Tokens.border),
+            "keyword general:resize_on_border " + (hyprResizeOnBorder ? "true" : "false"),
+            "keyword general:allow_tearing " + (hyprAllowTearing ? "true" : "false"),
             "keyword general:layout " + hyprLayout,
             "keyword decoration:rounding " + hyprRounding,
             "keyword decoration:active_opacity " + hyprActiveOpacity.toFixed(2),
             "keyword decoration:inactive_opacity " + hyprInactiveOpacity.toFixed(2),
             "keyword decoration:blur:enabled " + (hyprBlurEnabled ? "true" : "false"),
             "keyword decoration:shadow:enabled " + (hyprShadowEnabled ? "true" : "false"),
+            "keyword debug:vfr " + (hyprVfrEnabled ? "true" : "false"),
+            "keyword misc:background_color " + _colorToHyprRgba(Tokens.background),
             "keyword animations:enabled " + (hyprAnimationsEnabled ? "yes" : "no"),
-            "keyword input:kb_layout " + (kbLayout || "us"),
+            "keyword input:kb_layout " + (kbLayout || "us,ru"),
+            "keyword input:kb_variant " + (kbVariant || ""),
             "keyword input:kb_options " + (kbOptions || ""),
             "keyword input:repeat_rate " + repeatRate,
             "keyword input:repeat_delay " + repeatDelay,
+            "keyword input:follow_mouse " + followMouse,
             "keyword input:sensitivity " + pointerSensitivity.toFixed(2),
-            "keyword input:accel_profile " + accelProfile
+            "keyword input:accel_profile " + accelProfile,
+            "keyword input:touchpad:natural_scroll " + (touchpadNaturalScroll ? "true" : "false"),
+            "keyword input:touchpad:disable_while_typing " + (touchpadDisableWhileTyping ? "true" : "false"),
+            "keyword input:touchpad:tap_to_click " + (touchpadTapToClick ? "true" : "false"),
+            "keyword input:touchpad:middle_button_emulation " + (touchpadMiddleEmulation ? "true" : "false"),
+            "keyword xwayland:force_zero_scaling " + (xwaylandForceZeroScaling ? "true" : "false")
         ]
         hyprApplyProc.command = ["hyprctl", "--batch", cmds.join(" ; ")]
         hyprApplyProc.running = true
@@ -869,6 +1230,7 @@ QtObject {
         settingsFileView.setText(exportSettingsJson())
         hyprConfView.setText(generatedHyprConf)
         _persistAppThemes()
+        _persistLockAndIdleConfigs()
     }
 
     Component.onCompleted: {
@@ -878,7 +1240,7 @@ QtObject {
     }
 
     function setSection(sectionId) {
-        activeSection = sectionId || "profile"
+        activeSection = Parsing.normalizeSettingsSection(sectionId)
     }
 
     function setSearchQuery(q) {
@@ -900,11 +1262,116 @@ QtObject {
             _syncVisualTokens()
             _rebuildHyprConf()
             _rebuildAppThemes()
+            if (key === "idleLockMinutes" || key === "idleDpmsMinutes") {
+                root._pendingIdleReload = true
+            }
+            if (key === "bareSuperLauncher"
+                || key === "hyprAnimationsEnabled"
+                || key === "hyprAnimStyle"
+                || key === "hyprAnimationSpeed"
+                || key === "xwaylandForceZeroScaling"
+                || key === "gpuRenderMode"
+                || key.indexOf("default") === 0) {
+                root._pendingHyprReload = true
+            }
             _persistDisk()
             _dispatchLiveKeywords()
+            if (key === "cursorSize") root._applyCursorLive()
             statusNote = "APPLIED " + key.toUpperCase()
             settingsApplied(activeSection, statusNote)
         }
+    }
+
+    function refreshWallpapers() {
+        if (!wallpaperScanProc.running) {
+            wallpaperScanProc.running = true
+        }
+        statusNote = "SCANNING LOCAL WALLPAPERS..."
+    }
+
+    function selectWallpaperFile(path) {
+        var nextPath = String(path === undefined || path === null ? "" : path).trim()
+        if (nextPath === "") return
+        customWallpaperPath = nextPath
+        wallpaperId = "custom"
+        dirty = true
+        _syncVisualTokens()
+        _rebuildHyprConf()
+        _rebuildAppThemes()
+        _persistDisk()
+        _dispatchLiveKeywords()
+        statusNote = "APPLIED CUSTOM WALLPAPER: " + nextPath.split("/").pop()
+        settingsApplied("wallpaper", statusNote)
+    }
+
+    function browseWallpaperFile() {
+        if (!available || wallpaperPickerBusy || wallpaperPickProc.running) return
+        _pickedWallpaperStdout = ""
+        wallpaperPickerBusy = true
+        var hint = customWallpaperPath !== "" ? customWallpaperPath : (wallpaperDirs.length > 0 ? wallpaperDirs[0] : "")
+        var cmd = ["bash", _scriptPath("wallpaper-ctl.sh"), "pick"]
+        if (hint !== "") cmd.push(hint)
+        wallpaperPickProc.command = cmd
+        wallpaperPickProc.running = true
+        statusNote = "OPENING WALLPAPER FILE PICKER..."
+    }
+
+    function selectEmblemIconFile(path) {
+        var nextPath = String(path === undefined || path === null ? "" : path).trim()
+        customEmblemIconPath = nextPath
+        Tokens.setCustomEmblemIcon(nextPath)
+        dirty = true
+        _persistDisk()
+        statusNote = nextPath !== ""
+            ? ("APPLIED CUSTOM EMBLEM ICON: " + nextPath.split("/").pop())
+            : "RESET EMBLEM ICON TO VECTOR"
+        settingsApplied("profile", statusNote)
+    }
+
+    function selectEmblemBannerFile(path) {
+        var nextPath = String(path === undefined || path === null ? "" : path).trim()
+        customEmblemBannerPath = nextPath
+        Tokens.setCustomEmblemBanner(nextPath)
+        dirty = true
+        _persistDisk()
+        statusNote = nextPath !== ""
+            ? ("APPLIED CUSTOM EMBLEM BANNER: " + nextPath.split("/").pop())
+            : "RESET EMBLEM BANNER TO VECTOR"
+        settingsApplied("profile", statusNote)
+    }
+
+    function browseEmblemIconFile() {
+        if (!available || emblemPickerBusy || emblemPickProc.running) return
+        _pickedEmblemStdout = ""
+        _emblemPickKind = "icon"
+        emblemPickerBusy = true
+        var hint = customEmblemIconPath || customWallpaperPath || ""
+        var cmd = ["bash", _scriptPath("emblem-ctl.sh"), "pick-icon"]
+        if (hint !== "") cmd.push(hint)
+        emblemPickProc.command = cmd
+        emblemPickProc.running = true
+        statusNote = "OPENING EMBLEM ICON PICKER..."
+    }
+
+    function browseEmblemBannerFile() {
+        if (!available || emblemPickerBusy || emblemPickProc.running) return
+        _pickedEmblemStdout = ""
+        _emblemPickKind = "banner"
+        emblemPickerBusy = true
+        var hint = customEmblemBannerPath || customWallpaperPath || ""
+        var cmd = ["bash", _scriptPath("emblem-ctl.sh"), "pick-banner"]
+        if (hint !== "") cmd.push(hint)
+        emblemPickProc.command = cmd
+        emblemPickProc.running = true
+        statusNote = "OPENING EMBLEM BANNER PICKER..."
+    }
+
+    function clearEmblemCustomIcon() {
+        selectEmblemIconFile("")
+    }
+
+    function clearEmblemCustomBanner() {
+        selectEmblemBannerFile("")
     }
 
     function updateDisplayConfig(name, patch) {
@@ -921,6 +1388,7 @@ QtObject {
         displayConfigs = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
         statusNote = "DISPLAY CONFIG UPDATED: " + name
         settingsApplied("displays", statusNote)
@@ -937,6 +1405,7 @@ QtObject {
         customKeybinds = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
         statusNote = "ADDED KEYBIND: " + m + " + " + k
         settingsApplied("keybinds", statusNote)
@@ -951,6 +1420,7 @@ QtObject {
         customKeybinds = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -962,6 +1432,7 @@ QtObject {
         customKeybinds = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -983,6 +1454,7 @@ QtObject {
         customWindowRules = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
         statusNote = "ADDED RULE: " + nm
         settingsApplied("rules", statusNote)
@@ -997,6 +1469,7 @@ QtObject {
         customWindowRules = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1008,6 +1481,7 @@ QtObject {
         customWindowRules = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1020,6 +1494,7 @@ QtObject {
         autostartItems = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1032,6 +1507,7 @@ QtObject {
         autostartItems = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1043,6 +1519,7 @@ QtObject {
         autostartItems = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1055,6 +1532,7 @@ QtObject {
         envVars = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1067,6 +1545,7 @@ QtObject {
         envVars = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1078,6 +1557,7 @@ QtObject {
         envVars = next
         dirty = true
         _rebuildHyprConf()
+        root._pendingHyprReload = true
         _persistDisk()
     }
 
@@ -1085,13 +1565,11 @@ QtObject {
         _syncVisualTokens()
         _rebuildHyprConf()
         _rebuildAppThemes()
+        root._pendingHyprReload = true
+        root._pendingIdleReload = true
         _persistDisk()
-        if (Hyprland.workspaces !== null && !hyprApplyProc.running) {
-            hyprApplyProc.command = ["hyprctl", "reload"]
-            hyprApplyProc.running = true
-        }
         dirty = false
-        statusNote = "WRITTEN & RELOADED ISOLATED CONFIG"
+        statusNote = "WRITTEN & RELOADED HYPRLAND CONFIG"
         settingsApplied(activeSection, statusNote)
     }
 
@@ -1113,12 +1591,14 @@ QtObject {
             cornerRadius = 0
             borderThickness = 1
             motionMultiplier = 1.0
+            reducedMotion = false
             appThemeSyncEnabled = true
             Tokens.resetVisualDefaults()
         } else if (sec === "hud") {
             hudPosition = "top"
             hudHeight = 38
             hudMultiMonitorAll = true
+            hudAutoHideOnFullscreen = true
             showRunnerBadge = true
             showMonitorTag = true
             showWorkspaces = true
@@ -1131,6 +1611,7 @@ QtObject {
             use24HourClock = true
         } else if (sec === "wallpaper") {
             wallpaperId = "matrix"
+            customWallpaperPath = ""
             backdropMatrixEnabled = true
             backdropMatrixOpacity = 0.42
             backdropDim = 0.0
@@ -1149,9 +1630,11 @@ QtObject {
             osdDurationMs = 1600
         } else if (sec === "session") {
             lockShowHostSpecimen = true
+            lockBackdropMode = "tactical"
             idleLockMinutes = 10
             idleDpmsMinutes = 15
             confirmPowerActions = true
+            root._pendingIdleReload = true
         } else if (sec === "compositor") {
             hyprLayout = "dwindle"
             hyprGapsIn = 4
@@ -1173,7 +1656,7 @@ QtObject {
             displayConfigs = []
             if (Hyprland.workspaces !== null && !monitorsProbeProc.running) monitorsProbeProc.running = true
         } else if (sec === "input") {
-            kbLayout = "us"
+            kbLayout = "us,ru"
             kbVariant = ""
             kbOptions = "grp:alt_shift_toggle"
             repeatRate = 35
@@ -1181,6 +1664,7 @@ QtObject {
             pointerSensitivity = 0.0
             accelProfile = "flat"
             followMouse = 1
+            cursorSize = 32
             touchpadNaturalScroll = false
             touchpadDisableWhileTyping = true
             touchpadTapToClick = true
@@ -1194,20 +1678,25 @@ QtObject {
             defaultImageViewer = "imv"
             defaultPdfViewer = "zathura"
             defaultSystemMonitor = "btop"
-            bareSuperLauncher = false
+            bareSuperLauncher = true
             customKeybinds = []
         } else if (sec === "rules") {
             customWindowRules = []
         } else if (sec === "autostart") {
             autostartItems = []
-            envVars = [{ id: "env-1", key: "XCURSOR_SIZE", value: "24", enabled: true }]
+            envVars = [{ id: "env-1", key: "XCURSOR_SIZE", value: "32", enabled: true }]
             gpuRenderMode = "auto"
         }
         _syncVisualTokens()
         _rebuildHyprConf()
         _rebuildAppThemes()
+        if (sec === "compositor" || sec === "displays" || sec === "input"
+            || sec === "keybinds" || sec === "rules" || sec === "autostart") {
+            root._pendingHyprReload = true
+        }
         _persistDisk()
         _dispatchLiveKeywords()
+        _applyCursorLive()
         dirty = false
         statusNote = "RESET SECTION: " + sec.toUpperCase()
         sectionReset(sec)
@@ -1218,9 +1707,11 @@ QtObject {
         for (var i = 0; i < secs.length; ++i) {
             resetSection(secs[i])
         }
+        customEmblemIconPath = ""
+        customEmblemBannerPath = ""
+        Tokens.clearCustomEmblemImages()
         Tokens.setEmblem("U73_CRUCIFORM")
         Tokens.setRunnerName("RUNNER")
-        Tokens.setRunnerTitle("OPERATOR")
         applyAll()
         statusNote = "ALL SETTINGS RESTORED TO MARATHON DEFAULTS"
         sectionReset("all")
@@ -1243,14 +1734,16 @@ QtObject {
             use24HourClock: use24HourClock,
             surfaceTheme: surfaceTheme,
             customAccentHex: customAccentHex,
+            customEmblemIconPath: customEmblemIconPath,
+            customEmblemBannerPath: customEmblemBannerPath,
             factionId: Tokens.factionId,
             emblemId: Tokens.emblemId,
             runnerName: Tokens.runnerName,
-            runnerTitle: Tokens.runnerTitle,
             cornerRadius: cornerRadius,
             borderThickness: borderThickness,
             motionMultiplier: motionMultiplier,
             wallpaperId: wallpaperId,
+            customWallpaperPath: customWallpaperPath,
             backdropMatrixEnabled: backdropMatrixEnabled,
             backdropMatrixOpacity: backdropMatrixOpacity,
             backdropDim: backdropDim,
@@ -1267,6 +1760,7 @@ QtObject {
             osdEnabled: osdEnabled,
             osdDurationMs: osdDurationMs,
             lockShowHostSpecimen: lockShowHostSpecimen,
+            lockBackdropMode: lockBackdropMode,
             idleLockMinutes: idleLockMinutes,
             idleDpmsMinutes: idleDpmsMinutes,
             confirmPowerActions: confirmPowerActions,
@@ -1295,6 +1789,7 @@ QtObject {
             pointerSensitivity: pointerSensitivity,
             accelProfile: accelProfile,
             followMouse: followMouse,
+            cursorSize: cursorSize,
             touchpadNaturalScroll: touchpadNaturalScroll,
             touchpadDisableWhileTyping: touchpadDisableWhileTyping,
             touchpadTapToClick: touchpadTapToClick,
@@ -1308,6 +1803,8 @@ QtObject {
             defaultPdfViewer: defaultPdfViewer,
             defaultSystemMonitor: defaultSystemMonitor,
             bareSuperLauncher: bareSuperLauncher,
+            reducedMotion: reducedMotion,
+            hudAutoHideOnFullscreen: hudAutoHideOnFullscreen,
             customKeybinds: customKeybinds,
             customWindowRules: customWindowRules,
             autostartItems: autostartItems,

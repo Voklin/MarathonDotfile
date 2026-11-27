@@ -29,14 +29,14 @@ Rectangle {
         return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r
     }
 
-    implicitWidth: clockRow.implicitWidth + Tokens.spaceSm
+    implicitWidth: clockRow.implicitWidth + Tokens.spaceSm * 2
     implicitHeight: Tokens.controlHeightSm
-    radius: Tokens.cornerRadius
+    radius: Tokens.radiusPill
     color: root.calendarOpen
         ? Tokens.surfaceElevated
-        : (clockMouse.containsMouse ? Tokens.surfacePressed : "transparent")
-    border.width: (root.calendarOpen || clockMouse.containsMouse) ? Tokens.borderWidth : 0
-    border.color: root.calendarOpen ? Tokens.signal : Tokens.borderStrong
+        : (clockMouse.containsMouse ? Tokens.surfaceElevated : Tokens.surface)
+    border.width: Tokens.borderWidth
+    border.color: root.calendarOpen ? Tokens.signal : (clockMouse.containsMouse ? Tokens.borderStrong : Tokens.border)
 
     MouseArea {
         id: clockMouse
@@ -52,8 +52,9 @@ Rectangle {
         spacing: Tokens.spaceXs
 
         Rectangle {
-            width: 4
-            height: 14
+            Layout.preferredWidth: 6
+            Layout.preferredHeight: 6
+            radius: 3
             color: root.calendarOpen ? Tokens.signal : (root.showPomodoroPill ? Tokens.warning : Tokens.signal)
         }
 
@@ -75,8 +76,9 @@ Rectangle {
 
         Rectangle {
             visible: root.showPomodoroPill
-            width: pomoTxt.implicitWidth + 8
-            height: 16
+            Layout.preferredWidth: pomoTxt.implicitWidth + 8
+            Layout.preferredHeight: 16
+            radius: Tokens.cornerRadius
             color: Tokens.signal
             Text {
                 id: pomoTxt

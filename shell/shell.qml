@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "../ui/tokens"
 import "services" as Services
 import "panels" as Panels
 import "launcher" as LauncherMod
@@ -25,8 +26,41 @@ ShellRoot {
     property bool sysmonOpen: false
     property bool calendarOpen: false
     property bool cheatsheetOpen: false
+    property bool switcherOpen: false
+    property string activeHudSubmenu: ""
+    property string activeHudTrayId: ""
+    property string activeHudMonitor: ""
+    property real activeHudAnchorX: 0
+    property real activeHudAnchorY: 0
+    property real activeHudAnchorW: 1
+    property real activeHudAnchorH: 1
+
+    function closeHudSubmenu() {
+        activeHudSubmenu = ""
+        activeHudTrayId = ""
+        activeHudMonitor = ""
+    }
+
+    function toggleHudSubmenu(kind, trayId, monitorKey, ax, ay, aw, ah) {
+        var same = (kind === "tray")
+            ? (activeHudSubmenu === "tray" && activeHudTrayId === trayId && activeHudMonitor === monitorKey)
+            : (activeHudSubmenu === kind && activeHudMonitor === monitorKey)
+        if (same) {
+            closeHudSubmenu()
+            return
+        }
+        closeAllOverlays()
+        activeHudSubmenu = kind
+        activeHudTrayId = trayId || ""
+        activeHudMonitor = monitorKey
+        activeHudAnchorX = ax
+        activeHudAnchorY = ay
+        activeHudAnchorW = Math.max(1, aw)
+        activeHudAnchorH = Math.max(1, ah)
+    }
 
     function closeAllOverlays() {
+        closeHudSubmenu()
         launcherOpen = false
         controlCenterOpen = false
         notificationsOpen = false
@@ -37,9 +71,11 @@ ShellRoot {
         sysmonOpen = false
         calendarOpen = false
         cheatsheetOpen = false
+        switcherOpen = false
     }
 
     function toggleOverlay(name) {
+        closeHudSubmenu()
         var nextLauncher = (name === "launcher") ? !launcherOpen : false
         var nextControl = (name === "control") ? !controlCenterOpen : false
         var nextNotif = (name === "notifications") ? !notificationsOpen : false
@@ -61,6 +97,7 @@ ShellRoot {
         sysmonOpen = nextSysmon
         calendarOpen = nextCalendar
         cheatsheetOpen = nextCheatsheet
+        switcherOpen = false
     }
 
     function handleSafeCommand(cmdId) {
@@ -86,10 +123,20 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        // Resolve repository/installed hyprlock config adjacent to shell/ if present
+        // Resolve repo-adjacent hypr/hyprlock.conf when running from source,
+        // or standard installed $XDG_CONFIG_HOME/hypr/hyprlock.conf when deployed.
+        var xdg = Quickshell.env("XDG_CONFIG_HOME")
+        if (!xdg || String(xdg) === "") {
+            const home = Quickshell.env("HOME")
+            xdg = ((home && String(home) !== "") ? String(home) : "/tmp") + "/.config"
+        }
+        var standardLock = String(xdg).replace(/\/+$/, "") + "/hypr/hyprlock.conf"
+        liveBackend.session._fallbackHyprlockConfigPath = standardLock
         var rootPath = Qt.resolvedUrl("../hypr/hyprlock.conf").toString()
         if (rootPath.indexOf("file://") === 0) {
             liveBackend.session.hyprlockConfigPath = rootPath.slice(7)
+        } else {
+            liveBackend.session.hyprlockConfigPath = standardLock
         }
     }
 
@@ -178,6 +225,40 @@ ShellRoot {
         onPressed: liveBackend.utilities.toggleGameMode()
     }
 
+    GlobalShortcut {
+        appid: "marathon-tactical"
+        name: "switcher-next"
+        description: "MARATHON Alt+Tab Next Window"
+        onPressed: {
+            if (!shellRoot.switcherOpen) shellRoot.closeAllOverlays()
+            switcherOverlay.triggerStep(1)
+        }
+    }
+
+    GlobalShortcut {
+        appid: "marathon-tactical"
+        name: "switcher-prev"
+        description: "MARATHON Alt+Tab Previous Window"
+        onPressed: {
+            if (!shellRoot.switcherOpen) shellRoot.closeAllOverlays()
+            switcherOverlay.triggerStep(-1)
+        }
+    }
+
+    GlobalShortcut {
+        appid: "marathon-tactical"
+        name: "switcher-commit"
+        description: "MARATHON Alt+Tab Commit Window Selection"
+        onPressed: switcherOverlay.commitSelection()
+    }
+
+    GlobalShortcut {
+        appid: "marathon-tactical"
+        name: "switcher-cancel"
+        description: "MARATHON Alt+Tab Cancel Switcher"
+        onPressed: switcherOverlay.cancel()
+    }
+
     // External IPC channel (`qs ipc call marathon <method>`)
     IpcHandler {
         target: "marathon"
@@ -222,6 +303,24 @@ ShellRoot {
             shellRoot.toggleOverlay("cheatsheet")
         }
 
+        function switcherNext(): void {
+            if (!shellRoot.switcherOpen) shellRoot.closeAllOverlays()
+            switcherOverlay.triggerStep(1)
+        }
+
+        function switcherPrev(): void {
+            if (!shellRoot.switcherOpen) shellRoot.closeAllOverlays()
+            switcherOverlay.triggerStep(-1)
+        }
+
+        function switcherCommit(): void {
+            switcherOverlay.commitSelection()
+        }
+
+        function switcherCancel(): void {
+            switcherOverlay.cancel()
+        }
+
         function toggleNightLight(): void {
             liveBackend.utilities.toggleNightLight()
         }
@@ -254,6 +353,39 @@ ShellRoot {
         function toggleReducedMotion(): void {
             liveBackend.appearance.toggleReducedMotion()
         }
+
+        function toggleHudSubmenu(kind: string): void {
+            var k = String(kind || "").trim()
+            if (k === "") {
+                shellRoot.closeHudSubmenu()
+                return
+            }
+            var mon = (Quickshell.screens.length > 0 && Quickshell.screens[0].name)
+                ? String(Quickshell.screens[0].name)
+                : "default"
+            var scrW = (Quickshell.screens.length > 0 && Quickshell.screens[0].width)
+                ? Number(Quickshell.screens[0].width)
+                : 1280
+            var hudPos = (liveBackend.settings && liveBackend.settings.hudPosition) ? liveBackend.settings.hudPosition : "top"
+            var scrH = (Quickshell.screens.length > 0 && Quickshell.screens[0].height)
+                ? Number(Quickshell.screens[0].height)
+                : 720
+            var ay = hudPos === "bottom" ? Math.max(0, scrH - Tokens.hudHeight - Tokens.hudInset) : Tokens.hudInset
+            if (k.indexOf("tray:") === 0) {
+                var tid = k.slice(5)
+                if (tid !== "") {
+                    shellRoot.toggleHudSubmenu("tray", tid, mon, Math.max(Tokens.spaceMd, scrW - 560), ay, 24, Tokens.hudHeight)
+                }
+                return
+            }
+            var offsetFromRight = 440
+            if (k === "bluetooth") offsetFromRight = 390
+            else if (k === "audio") offsetFromRight = 330
+            else if (k === "battery") offsetFromRight = 250
+            if (k === "network" || k === "bluetooth" || k === "audio" || k === "battery") {
+                shellRoot.toggleHudSubmenu(k, "", mon, Math.max(Tokens.spaceMd, scrW - offsetFromRight), ay, 80, Tokens.hudHeight)
+            }
+        }
     }
 
     Panels.BackdropWindow {
@@ -268,6 +400,13 @@ ShellRoot {
         sessionOpen: shellRoot.sessionOpen
         settingsOpen: shellRoot.settingsOpen
         calendarOpen: shellRoot.calendarOpen
+        activeSubmenu: shellRoot.activeHudSubmenu
+        activeTrayItemId: shellRoot.activeHudTrayId
+        activeMonitorKey: shellRoot.activeHudMonitor
+        activeAnchorX: shellRoot.activeHudAnchorX
+        activeAnchorY: shellRoot.activeHudAnchorY
+        activeAnchorW: shellRoot.activeHudAnchorW
+        activeAnchorH: shellRoot.activeHudAnchorH
 
         onLauncherRequested: shellRoot.toggleOverlay("launcher")
         onControlCenterRequested: shellRoot.toggleOverlay("control")
@@ -275,6 +414,13 @@ ShellRoot {
         onSessionMenuRequested: shellRoot.toggleOverlay("session")
         onSettingsRequested: shellRoot.toggleOverlay("settings")
         onCalendarRequested: shellRoot.toggleOverlay("calendar")
+        onSubmenuRequested: function(kind, monKey, ax, ay, aw, ah) {
+            shellRoot.toggleHudSubmenu(kind, "", monKey, ax, ay, aw, ah)
+        }
+        onTrayMenuRequested: function(itemId, monKey, ax, ay, aw, ah) {
+            shellRoot.toggleHudSubmenu("tray", itemId, monKey, ax, ay, aw, ah)
+        }
+        onCloseSubmenuRequested: shellRoot.closeHudSubmenu()
     }
 
     LauncherMod.LauncherWindow {
@@ -296,6 +442,7 @@ ShellRoot {
         onOpenSysmonRequested: shellRoot.toggleOverlay("sysmon")
         onOpenCalendarRequested: shellRoot.toggleOverlay("calendar")
         onOpenCheatsheetRequested: shellRoot.toggleOverlay("cheatsheet")
+        onOpenSubmenuRequested: function(kind) { shellRoot.toggleHudSubmenu(kind, "", "", 1240, 0, 80, Tokens.hudHeight) }
     }
 
     NotifMod.NotificationCenterWindow {
@@ -353,6 +500,14 @@ ShellRoot {
         open: shellRoot.cheatsheetOpen
         onCloseRequested: shellRoot.cheatsheetOpen = false
         onTriggerActionRequested: function(actId) { shellRoot.handleSafeCommand(actId) }
+    }
+
+    Panels.TaskSwitcherWindow {
+        id: switcherOverlay
+        backend: liveBackend
+        open: shellRoot.switcherOpen
+        onOpenRequested: shellRoot.switcherOpen = true
+        onCloseRequested: shellRoot.switcherOpen = false
     }
 
     OsdMod.OsdWindow {

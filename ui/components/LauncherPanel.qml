@@ -20,7 +20,7 @@ Item {
 
     property string activeTab: "apps" // "apps" | "commands"
     readonly property bool commandModeActive: activeTab === "commands" || (launcher !== null && (launcher.query || "").trim().indexOf(">") === 0)
-    property string layoutMode: "list" // "list" | "grid"
+    readonly property string layoutMode: "list"
     property int selectedIndex: 0
     property var filteredItems: []
     property var inlineComputation: null
@@ -281,11 +281,14 @@ Item {
 
     function iconForEntry(entry) {
         if (!entry) return "grid"
-        var tag = entry.iconTag || ""
-        if (tag === "TRM" || tag === "EDT" || tag === "IDE") return "terminal"
-        if (tag === "WEB" || tag === "PKT") return "wifi"
-        if (tag === "AUD") return "audio"
-        if (tag === "MON") return "settings"
+        var tag = String(entry.iconTag || "").toUpperCase()
+        var cat = String(entry.category || "").toUpperCase()
+        if (tag === "TRM" || tag === "EDT" || tag === "IDE" || cat === "DEV" || cat === "DEVELOPMENT" || cat === "TERMINAL") return "terminal"
+        if (tag === "WEB" || tag === "PKT" || cat === "NETWORK") return "wifi"
+        if (tag === "AUD" || cat === "AUDIO" || cat === "AUDIOVIDEO") return "audio"
+        if (tag === "MPV" || tag === "RUN" || cat === "MEDIA" || cat === "VIDEO" || cat === "GAME") return "play"
+        if (tag === "DOC" || tag === "PDF" || cat === "DOCS" || cat === "OFFICE") return "clipboard"
+        if (tag === "MON" || cat === "SYSTEM" || cat === "SETTINGS") return "settings"
         return "grid"
     }
 
@@ -298,6 +301,10 @@ Item {
 
     function isRecent(entryId) {
         return effectiveRecentIds().indexOf(entryId) !== -1
+    }
+
+    function isPinned(entryId) {
+        return !!(launcher && launcher.pinnedIds && launcher.pinnedIds.indexOf(entryId) !== -1)
     }
 
     function copyComputationResult() {
@@ -340,25 +347,20 @@ Item {
         if (filteredItems.length === 0) return
         var next = Math.max(0, Math.min(filteredItems.length - 1, selectedIndex + delta))
         selectedIndex = next
-        if (layoutMode === "grid") {
-            resultGrid.positionViewAtIndex(next, GridView.Contain)
-        } else {
-            resultList.positionViewAtIndex(next, ListView.Contain)
-        }
+        resultList.positionViewAtIndex(next, ListView.Contain)
     }
 
     onOpenChanged: {
         if (open) {
             lastPointerPos = Qt.point(-1, -1)
-            if (settings && (settings.launcherDefaultLayout === "grid" || settings.launcherDefaultLayout === "list")) {
-                layoutMode = settings.launcherDefaultLayout
-            }
             activeTab = "apps"
             selectedIndex = 0
             if (launcher) launcher.setQuery("")
             searchField.text = ""
             refreshList()
             searchField.focusInput()
+        } else {
+            searchField.unfocusInput()
         }
     }
 
@@ -371,6 +373,7 @@ Item {
         target: root.launcher
         function onEntriesChanged() { root.refreshList() }
         function onQueryChanged() { root.refreshList() }
+        function onPinnedIdsChanged() { root.refreshList() }
     }
 
     Component.onCompleted: refreshList()
@@ -436,24 +439,12 @@ Item {
                     onEscapePressed: root.closeRequested()
 
                     Keys.onDownPressed: function(event) {
-                        root.moveSelection(root.layoutMode === "grid" ? 2 : 1)
+                        root.moveSelection(1)
                         event.accepted = true
                     }
                     Keys.onUpPressed: function(event) {
-                        root.moveSelection(root.layoutMode === "grid" ? -2 : -1)
+                        root.moveSelection(-1)
                         event.accepted = true
-                    }
-                    Keys.onRightPressed: function(event) {
-                        if (root.layoutMode === "grid" && searchField.text === "") {
-                            root.moveSelection(1)
-                            event.accepted = true
-                        }
-                    }
-                    Keys.onLeftPressed: function(event) {
-                        if (root.layoutMode === "grid" && searchField.text === "") {
-                            root.moveSelection(-1)
-                            event.accepted = true
-                        }
                     }
                     Keys.onTabPressed: function(event) {
                         if (!root.settings || root.settings.launcherShowCommandsTab) {
@@ -464,21 +455,8 @@ Item {
                 }
 
                 TacticalButton {
-                    text: root.layoutMode === "grid" ? "GRID" : "LIST"
-                    iconName: "grid"
-                    active: root.layoutMode === "grid"
-                    variant: root.layoutMode === "grid" ? "primary" : "default"
-                    implicitWidth: 74
-                    implicitHeight: Tokens.controlHeightLg
-                    reducedMotion: root.reducedMotion
-                    onClicked: {
-                        root.layoutMode = (root.layoutMode === "list" ? "grid" : "list")
-                        searchField.focusInput()
-                    }
-                }
-
-                TacticalButton {
                     text: "APPS"
+                    pill: true
                     active: !root.commandModeActive
                     variant: !root.commandModeActive ? "primary" : "default"
                     implicitWidth: 68
@@ -496,6 +474,7 @@ Item {
                 TacticalButton {
                     visible: !root.settings || root.settings.launcherShowCommandsTab
                     text: "CMDS"
+                    pill: true
                     active: root.commandModeActive
                     variant: root.commandModeActive ? "primary" : "default"
                     implicitWidth: visible ? 68 : 0
@@ -505,6 +484,22 @@ Item {
                         root.activeTab = "commands"
                         searchField.focusInput()
                     }
+                }
+            }
+
+            // Subtle prefix discovery bar when search input is empty
+            RowLayout {
+                visible: searchField.text.trim() === "" && !root.commandModeActive && root.inlineComputation === null
+                Layout.fillWidth: true
+                spacing: Tokens.spaceSm
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "= CALC / #HEX   ·   > COMMANDS   ·   @ CLIPBOARD   ·   TAB SWITCH"
+                    color: Tokens.muted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: Tokens.fontMicro
+                    elide: Text.ElideRight
                 }
             }
 
@@ -614,7 +609,7 @@ Item {
                 ListView {
                     id: resultList
                     anchors.fill: parent
-                    visible: root.filteredItems.length > 0 && root.layoutMode === "list"
+                    visible: root.filteredItems.length > 0
                     model: root.filteredItems
                     clip: true
                     spacing: Tokens.spaceXs
@@ -626,12 +621,27 @@ Item {
                         required property int index
                         readonly property bool isSelected: rowDel.index === root.selectedIndex
                         readonly property bool isHovered: rowMouse.containsMouse
+                        readonly property bool isPinnedItem: !root.commandModeActive && root.isPinned(rowDel.modelData.id)
 
                         width: resultList.width
                         height: 48
+                        radius: Tokens.cornerRadius
                         color: rowDel.isSelected ? Tokens.surfaceElevated : (rowDel.isHovered ? Tokens.surfacePressed : Tokens.background)
                         border.width: rowDel.isSelected ? Tokens.focusBorderWidth : Tokens.borderWidth
                         border.color: rowDel.isSelected ? Tokens.signal : Tokens.borderSubtle
+
+                        MouseArea {
+                            id: rowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.handlePointerHover(rowDel.index, rowMouse, mouseX, mouseY, false)
+                            onPositionChanged: function(mouse) { root.handlePointerHover(rowDel.index, rowMouse, mouse.x, mouse.y, true) }
+                            onClicked: {
+                                root.selectedIndex = rowDel.index
+                                root.activateCurrent()
+                            }
+                        }
 
                         RowLayout {
                             anchors.fill: parent
@@ -639,16 +649,39 @@ Item {
                             anchors.rightMargin: Tokens.spaceSm
                             spacing: Tokens.spaceSm
 
-                            // Left icon badge
+                            // Left icon badge (native XDG app icon when available, TacticalIcon fallback)
                             Rectangle {
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 32
-                                color: rowDel.isSelected ? Tokens.signal : Tokens.surface
+                                radius: Tokens.cornerRadius
+                                color: appNativeIcon.visible
+                                    ? (rowDel.isSelected ? Tokens.surfaceElevated : Tokens.surface)
+                                    : (rowDel.isSelected ? Tokens.signal : Tokens.surface)
                                 border.width: Tokens.borderWidth
                                 border.color: rowDel.isSelected ? Tokens.signal : Tokens.border
 
-                                TacticalIcon {
+                                Image {
+                                    id: appNativeIcon
+                                    objectName: "launcherNativeIcon"
                                     anchors.centerIn: parent
+                                    width: 22
+                                    height: 22
+                                    sourceSize: Qt.size(22, 22)
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                    smooth: true
+                                    mipmap: true
+                                    source: (!root.commandModeActive && rowDel.modelData && rowDel.modelData.iconSource)
+                                        ? String(rowDel.modelData.iconSource)
+                                        : ""
+                                    visible: source.toString() !== "" && status === Image.Ready
+                                }
+
+                                TacticalIcon {
+                                    id: appFallbackIcon
+                                    objectName: "launcherFallbackIcon"
+                                    anchors.centerIn: parent
+                                    visible: !appNativeIcon.visible
                                     iconName: root.commandModeActive ? "terminal" : root.iconForEntry(rowDel.modelData)
                                     iconSize: 16
                                     color: rowDel.isSelected ? Tokens.textOnSignal : Tokens.signal
@@ -682,10 +715,17 @@ Item {
                             }
 
                             StatusPill {
-                                visible: !root.commandModeActive && root.isRecent(rowDel.modelData.id) && searchField.text === ""
+                                visible: rowDel.isPinnedItem && searchField.text === ""
+                                Layout.preferredWidth: visible ? implicitWidth : 0
+                                text: "PINNED"
+                                tone: "signal"
+                            }
+
+                            StatusPill {
+                                visible: !root.commandModeActive && !rowDel.isPinnedItem && root.isRecent(rowDel.modelData.id) && searchField.text === ""
                                 Layout.preferredWidth: visible ? implicitWidth : 0
                                 text: "RECENT"
-                                tone: "signal"
+                                tone: "neutral"
                             }
 
                             StatusPill {
@@ -695,174 +735,24 @@ Item {
                                 tone: "neutral"
                             }
 
+                            TacticalButton {
+                                visible: !root.commandModeActive && (rowDel.isSelected || rowDel.isHovered || rowDel.isPinnedItem)
+                                text: rowDel.isPinnedItem ? "UNPIN" : "PIN"
+                                variant: rowDel.isPinnedItem ? "ghost" : "default"
+                                implicitWidth: visible ? 58 : 0
+                                implicitHeight: 22
+                                reducedMotion: root.reducedMotion
+                                onClicked: {
+                                    if (root.launcher) root.launcher.togglePin(rowDel.modelData.id)
+                                    searchField.focusInput()
+                                }
+                            }
+
                             TacticalIcon {
                                 visible: rowDel.isSelected
                                 iconName: "chevron-right"
                                 iconSize: 14
                                 color: Tokens.signal
-                            }
-                        }
-
-                        MouseArea {
-                            id: rowMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: root.handlePointerHover(rowDel.index, rowMouse, mouseX, mouseY, false)
-                            onPositionChanged: function(mouse) { root.handlePointerHover(rowDel.index, rowMouse, mouse.x, mouse.y, true) }
-                            onClicked: {
-                                root.selectedIndex = rowDel.index
-                                root.activateCurrent()
-                            }
-                        }
-                    }
-                }
-
-                // Marathon Runner Inventory Matrix Mode (2-column Vault / Implant Slot Grid)
-                GridView {
-                    id: resultGrid
-                    anchors.fill: parent
-                    visible: root.filteredItems.length > 0 && root.layoutMode === "grid"
-                    model: root.filteredItems
-                    clip: true
-                    cellWidth: Math.floor(width / 2)
-                    cellHeight: 86
-                    currentIndex: root.selectedIndex
-
-                    delegate: Item {
-                        id: gridCellWrap
-                        required property var modelData
-                        required property int index
-                        readonly property bool isSelected: gridCellWrap.index === root.selectedIndex
-                        readonly property bool isHovered: gridMouse.containsMouse
-                        readonly property bool isMru: !root.commandModeActive && root.isRecent(gridCellWrap.modelData.id)
-
-                        width: resultGrid.cellWidth
-                        height: resultGrid.cellHeight
-
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            color: gridCellWrap.isSelected ? Tokens.surfaceElevated : (gridCellWrap.isHovered ? Tokens.surfacePressed : Tokens.background)
-                            border.width: gridCellWrap.isSelected ? Tokens.focusBorderWidth : Tokens.borderWidth
-                            border.color: gridCellWrap.isSelected ? Tokens.text : Tokens.border
-
-                            // Edge-to-edge Full-Bleed Top Slot Header Strip (like Marathon Vault/Implant items)
-                            Rectangle {
-                                id: slotTopStrip
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                height: 18
-                                color: gridCellWrap.isSelected ? Tokens.signal : (gridCellWrap.isMru ? Tokens.signalMuted : Tokens.surfacePressed)
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Tokens.spaceXs
-                                    anchors.rightMargin: Tokens.spaceXs
-                                    spacing: Tokens.spaceXs
-
-                                    Text {
-                                        text: "¤ " + ((gridCellWrap.index + 1) * 65 + (gridCellWrap.isMru ? 120 : 0))
-                                        color: (gridCellWrap.isSelected || gridCellWrap.isMru) ? Tokens.textOnSignal : Tokens.text
-                                        font.family: Tokens.fontMono
-                                        font.pixelSize: Tokens.fontMicro
-                                        font.bold: true
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "// " + (root.commandModeActive ? "SAFE" : (gridCellWrap.modelData.category || "APP"))
-                                        color: (gridCellWrap.isSelected || gridCellWrap.isMru) ? Tokens.textOnSignal : Tokens.muted
-                                        font.family: Tokens.fontMono
-                                        font.pixelSize: Tokens.fontMicro
-                                        elide: Text.ElideRight
-                                    }
-
-                                    // 2x2 Pixel-Matrix Dither Cluster (from Marathon Vault item cards)
-                                    Grid {
-                                        columns: 2
-                                        spacing: 1
-                                        Repeater {
-                                            model: 4
-                                            delegate: Rectangle {
-                                                width: 3
-                                                height: 3
-                                                color: (gridCellWrap.isSelected || gridCellWrap.isMru) ? Tokens.textOnSignal : Tokens.muted
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Main module icon + title row below full-bleed header
-                            RowLayout {
-                                anchors.top: slotTopStrip.bottom
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: Tokens.spaceSm
-                                spacing: Tokens.spaceSm
-
-                                Rectangle {
-                                    Layout.preferredWidth: 34
-                                    Layout.preferredHeight: 34
-                                    color: gridCellWrap.isSelected ? Tokens.signal : Tokens.surface
-                                    border.width: Tokens.borderWidth
-                                    border.color: gridCellWrap.isSelected ? Tokens.signal : Tokens.borderStrong
-
-                                    TacticalIcon {
-                                        anchors.centerIn: parent
-                                        iconName: root.commandModeActive ? "terminal" : root.iconForEntry(gridCellWrap.modelData)
-                                        iconSize: 16
-                                        color: gridCellWrap.isSelected ? Tokens.textOnSignal : Tokens.signal
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 1
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: (root.commandModeActive ? (gridCellWrap.modelData.title || "") : (gridCellWrap.modelData.name || "")).toUpperCase()
-                                        color: gridCellWrap.isSelected ? Tokens.text : Tokens.text
-                                        font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.fontBody
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: root.commandModeActive
-                                            ? (gridCellWrap.modelData.detail || "")
-                                            : (gridCellWrap.modelData.execDisplay || "")
-                                        color: gridCellWrap.isSelected ? Tokens.signal : Tokens.muted
-                                        font.family: Tokens.fontMono
-                                        font.pixelSize: Tokens.fontMicro
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-
-                            // Marathon Selection Reticle Corner Brackets ([   ] from Vault cursor)
-                            Rectangle { visible: gridCellWrap.isSelected; width: 10; height: 2; color: Tokens.text; anchors.bottom: parent.bottom; anchors.left: parent.left }
-                            Rectangle { visible: gridCellWrap.isSelected; width: 2; height: 10; color: Tokens.text; anchors.bottom: parent.bottom; anchors.left: parent.left }
-                            Rectangle { visible: gridCellWrap.isSelected; width: 10; height: 2; color: Tokens.text; anchors.bottom: parent.bottom; anchors.right: parent.right }
-                            Rectangle { visible: gridCellWrap.isSelected; width: 2; height: 10; color: Tokens.text; anchors.bottom: parent.bottom; anchors.right: parent.right }
-
-                            MouseArea {
-                                id: gridMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: root.handlePointerHover(gridCellWrap.index, gridMouse, mouseX, mouseY, false)
-                                onPositionChanged: function(mouse) { root.handlePointerHover(gridCellWrap.index, gridMouse, mouse.x, mouse.y, true) }
-                                onClicked: {
-                                    root.selectedIndex = gridCellWrap.index
-                                    root.activateCurrent()
-                                }
                             }
                         }
                     }
@@ -876,7 +766,7 @@ Item {
 
                 Repeater {
                     model: [
-                        { key: root.layoutMode === "grid" ? "↑↓←→" : "↑↓", label: "SELECT" },
+                        { key: "↑↓", label: "SELECT" },
                         { key: "ENTER", label: "DEPLOY" },
                         { key: "TAB", label: "APPS/CMDS" },
                         { key: "ESC", label: "BACK" }

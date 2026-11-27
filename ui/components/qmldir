@@ -3,6 +3,7 @@ HudDivider 1.0 HudDivider.qml
 TacticalIcon 1.0 TacticalIcon.qml
 StatusPill 1.0 StatusPill.qml
 SegmentedMeter 1.0 SegmentedMeter.qml
+TacticalAreaGraph 1.0 TacticalAreaGraph.qml
 TacticalPanel 1.0 TacticalPanel.qml
 TacticalButton 1.0 TacticalButton.qml
 TacticalToggle 1.0 TacticalToggle.qml
@@ -15,6 +16,7 @@ ActiveWindowModule 1.0 ActiveWindowModule.qml
 ClockModule 1.0 ClockModule.qml
 TelemetryCluster 1.0 TelemetryCluster.qml
 TopHudBar 1.0 TopHudBar.qml
+HudSubmenuCard 1.0 HudSubmenuCard.qml
 LauncherPanel 1.0 LauncherPanel.qml
 ControlCenterPanel 1.0 ControlCenterPanel.qml
 NotificationCenterPanel 1.0 NotificationCenterPanel.qml
@@ -34,5 +36,6 @@ CapturePanel 1.0 CapturePanel.qml
 SystemMonitorPanel 1.0 SystemMonitorPanel.qml
 CalendarNotesPanel 1.0 CalendarNotesPanel.qml
 CheatsheetPanel 1.0 CheatsheetPanel.qml
+TaskSwitcherPanel 1.0 TaskSwitcherPanel.qml
 
 TrayStrip 1.0 TrayStrip.qml

@@ -20,6 +20,7 @@ Item {
     signal openSysmonRequested()
     signal openCalendarRequested()
     signal openCheatsheetRequested()
+    signal openSubmenuRequested(string kind)
 
     function _formatMediaSec(sec) {
         var s = Math.max(0, Math.floor(Number(sec || 0)))
@@ -31,7 +32,14 @@ Item {
     visible: open || drawerReveal.opacity > 0.01
 
     onOpenChanged: {
-        if (open) drawerCard.forceActiveFocus()
+        if (open) {
+            drawerCard.focus = true
+            drawerCard.forceActiveFocus()
+        } else {
+            runnerCard.unfocusInputs()
+            drawerCard.focus = false
+            Tokens.dismissInputMethod()
+        }
     }
 
     Keys.onEscapePressed: function(event) {
@@ -84,11 +92,14 @@ Item {
                     width: parent.width
                     spacing: Tokens.spaceSm
 
-                    // Marathon + Destiny 2 Runner Calling Card & Emblem Banner (Emblem + Name + Custom Title)
+                    // Marathon + Destiny 2 Runner Calling Card & Emblem Banner (Title-free)
                     RunnerEmblemCard {
+                        id: runnerCard
                         Layout.fillWidth: true
                         compact: false
                         showSelector: true
+                        showMediaEditor: false
+                        pickerBusy: root.backend && root.backend.settings ? root.backend.settings.emblemPickerBusy : false
                         reducedMotion: root.reducedMotion
                         onEmblemSelected: function(emblemId) {
                             root.backend.appearance.setEmblem(emblemId)
@@ -96,8 +107,23 @@ Item {
                         onNameEdited: function(nextName) {
                             root.backend.appearance.setRunnerName(nextName)
                         }
-                        onTitleEdited: function(nextTitle) {
-                            root.backend.appearance.setRunnerTitle(nextTitle)
+                        onPickIconRequested: {
+                            if (root.backend && root.backend.settings) root.backend.settings.browseEmblemIconFile()
+                        }
+                        onPickBannerRequested: {
+                            if (root.backend && root.backend.settings) root.backend.settings.browseEmblemBannerFile()
+                        }
+                        onClearIconRequested: {
+                            if (root.backend && root.backend.settings) root.backend.settings.clearEmblemCustomIcon()
+                        }
+                        onClearBannerRequested: {
+                            if (root.backend && root.backend.settings) root.backend.settings.clearEmblemCustomBanner()
+                        }
+                        onIconPathEdited: function(nextPath) {
+                            if (root.backend && root.backend.settings) root.backend.settings.selectEmblemIconFile(nextPath)
+                        }
+                        onBannerPathEdited: function(nextPath) {
+                            if (root.backend && root.backend.settings) root.backend.settings.selectEmblemBannerFile(nextPath)
                         }
                     }
 
@@ -112,13 +138,18 @@ Item {
 
                         TacticalButton {
                             Layout.fillWidth: true
-                            text: root.backend.network.connected
-                                ? ("WIFI: " + root.backend.network.ssid)
-                                : (root.backend.network.wifiEnabled ? "WIFI: SCAN" : "WIFI: OFF")
-                            iconName: root.backend.network.connected ? "wifi" : "wifi-off"
-                            active: root.backend.network.wifiEnabled && root.backend.network.connected
+                            text: {
+                                if (root.backend.network.wifiBusy) return "WIFI: ..."
+                                if (root.backend.network.wifiConnected) return "WIFI: " + root.backend.network.wifiSsid
+                                if (root.backend.network.wifiEnabled) return root.backend.network.ethernetConnected ? "WIFI: SCAN (ETH)" : "WIFI: SCAN"
+                                return root.backend.network.ethernetConnected ? "ETH // WIFI OFF" : "WIFI: OFF"
+                            }
+                            iconName: root.backend.network.wifiEnabled
+                                ? "wifi"
+                                : (root.backend.network.ethernetConnected ? "ethernet" : "wifi-off")
+                            active: root.backend.network.wifiEnabled
                             variant: active ? "primary" : "default"
-                            enabledState: root.backend.network.available
+                            enabledState: root.backend.network.available && !root.backend.network.wifiBusy
                             implicitHeight: Tokens.controlHeightMd
                             reducedMotion: root.reducedMotion
                             onClicked: root.backend.network.toggleWifi()
@@ -163,6 +194,30 @@ Item {
                             implicitHeight: Tokens.controlHeightMd
                             reducedMotion: root.reducedMotion
                             onClicked: if (root.backend && root.backend.utilities) root.backend.utilities.toggleGameMode()
+                        }
+
+                        TacticalButton {
+                            Layout.fillWidth: true
+                            text: root.backend.activeWindow.floating ? "WINDOW: FLOAT" : "WINDOW: TILED"
+                            iconName: "grid"
+                            active: root.backend.activeWindow.floating
+                            variant: active ? "primary" : "default"
+                            enabledState: root.backend.activeWindow.available && root.backend.activeWindow.appId !== "hyprland.empty"
+                            implicitHeight: Tokens.controlHeightMd
+                            reducedMotion: root.reducedMotion
+                            onClicked: root.backend.activeWindow.toggleFloating()
+                        }
+
+                        TacticalButton {
+                            Layout.fillWidth: true
+                            text: root.backend.notifications.dnd ? "DND: ARMED" : "DND: LIVE"
+                            iconName: root.backend.notifications.dnd ? "bell-off" : "bell"
+                            active: root.backend.notifications.dnd
+                            variant: active ? "primary" : "default"
+                            enabledState: root.backend.notifications.available
+                            implicitHeight: Tokens.controlHeightMd
+                            reducedMotion: root.reducedMotion
+                            onClicked: root.backend.notifications.toggleDnd()
                         }
                     }
 
@@ -390,15 +445,19 @@ Item {
                     // Network & Bluetooth status toggles
                     TacticalToggle {
                         Layout.fillWidth: true
-                        label: "WIRELESS NETWORK"
+                        label: "WI-FI RADIO"
                         sublabel: !root.backend.network.available
                             ? "NETWORKMANAGER UNAVAILABLE"
                             : (root.backend.network.errorMessage !== ""
                                 ? root.backend.network.errorMessage
-                                : (root.backend.network.connected ? (root.backend.network.ssid + " (" + root.backend.network.signalStrength + "%)") : "DISCONNECTED"))
-                        iconName: root.backend.network.connected ? "wifi" : "wifi-off"
-                        checked: root.backend.network.wifiEnabled && root.backend.network.connected
-                        enabledState: root.backend.network.available
+                                : (root.backend.network.wifiConnected
+                                    ? (root.backend.network.wifiSsid + " (" + root.backend.network.wifiSignal + "%)")
+                                    : (root.backend.network.wifiEnabled
+                                        ? (root.backend.network.ethernetConnected ? "ETH ACTIVE (" + root.backend.network.ethernetName + ") // WIFI IDLE" : "RADIO ON // DISCONNECTED")
+                                        : (root.backend.network.ethernetConnected ? "ETH ACTIVE (" + root.backend.network.ethernetName + ") // WIFI OFF" : "RADIO DISABLED"))))
+                        iconName: root.backend.network.wifiConnected ? "wifi" : "wifi-off"
+                        checked: root.backend.network.wifiEnabled
+                        enabledState: root.backend.network.available && !root.backend.network.wifiBusy
                         reducedMotion: root.reducedMotion
                         onToggled: root.backend.network.toggleWifi()
                     }
@@ -416,6 +475,31 @@ Item {
                         enabledState: root.backend.bluetooth.available
                         reducedMotion: root.reducedMotion
                         onToggled: root.backend.bluetooth.togglePower()
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spaceXs
+
+                        TacticalButton {
+                            Layout.fillWidth: true
+                            text: "WI-FI NETWORKS"
+                            iconName: "wifi"
+                            enabledState: root.backend.network.available
+                            implicitHeight: Tokens.controlHeightSm
+                            reducedMotion: root.reducedMotion
+                            onClicked: root.openSubmenuRequested("network")
+                        }
+
+                        TacticalButton {
+                            Layout.fillWidth: true
+                            text: "BT DEVICES"
+                            iconName: "bluetooth"
+                            enabledState: root.backend.bluetooth.available
+                            implicitHeight: Tokens.controlHeightSm
+                            reducedMotion: root.reducedMotion
+                            onClicked: root.openSubmenuRequested("bluetooth")
+                        }
                     }
 
                     // Power & Battery telemetry
@@ -449,6 +533,7 @@ Item {
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.fontLabel
                                     font.bold: true
+                                    elide: Text.ElideRight
                                 }
                                 Text {
                                     visible: root.backend.battery.available && root.backend.battery.timeRemaining !== ""
@@ -460,7 +545,7 @@ Item {
                             }
 
                             RowLayout {
-                                visible: root.backend.battery.available
+                                visible: root.backend.battery.available || root.backend.battery.powerProfilesAvailable
                                 Layout.fillWidth: true
                                 spacing: Tokens.spaceXs
                                 Repeater {
@@ -506,6 +591,7 @@ Item {
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.fontMicro
                                     font.bold: true
+                                    elide: Text.ElideRight
                                 }
                                 Text {
                                     text: "ACCENT MATRIX"
@@ -542,7 +628,20 @@ Item {
                         }
                     }
 
-                    // Session UI toggles (DND, Reduced Motion, Fullscreen HUD)
+                    // Active window tiling/floating switch + Session UI toggles (DND, Reduced Motion)
+                    TacticalToggle {
+                        Layout.fillWidth: true
+                        label: "FLOATING WINDOW MODE"
+                        sublabel: (root.backend.activeWindow.available && root.backend.activeWindow.appId !== "hyprland.empty")
+                            ? ((root.backend.activeWindow.floating ? "FLOATING" : "TILED") + " // " + root.backend.activeWindow.appId.toUpperCase() + " (SUPER+W)")
+                            : "NO ACTIVE WINDOW (SUPER+W)"
+                        iconName: "grid"
+                        checked: root.backend.activeWindow.floating
+                        enabledState: root.backend.activeWindow.available && root.backend.activeWindow.appId !== "hyprland.empty"
+                        reducedMotion: root.reducedMotion
+                        onToggled: root.backend.activeWindow.toggleFloating()
+                    }
+
                     TacticalToggle {
                         Layout.fillWidth: true
                         label: "DO NOT DISTURB"

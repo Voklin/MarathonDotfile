@@ -6,7 +6,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-TARGET_DIR="${XDG_CONFIG_HOME}/marathon-tactical"
+HYPR_DIR="${XDG_CONFIG_HOME}/hypr"
+QUICKSHELL_DIR="${XDG_CONFIG_HOME}/quickshell"
+BACKUP_ROOT="${XDG_CONFIG_HOME}/marathon-tactical-backups"
 
 printf '====================================================================\n'
 printf 'MARATHON Tactical // CachyOS & Wayland Diagnostics (read-only)\n'
@@ -46,8 +48,32 @@ printf '\n[4] Notification Daemon Conflict Check (org.freedesktop.Notifications)
 if command -v busctl >/dev/null 2>&1; then
     owner="$(busctl --user --timeout=2 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Notifications 2>/dev/null || echo probe-failed)"
     if [[ "$owner" == "b true" ]]; then
-        printf '  [WARN] org.freedesktop.Notifications already owned by: %s\n' "$owner"
-        printf '         MARATHON NotificationsAdapter will disable NotificationServer instead of fighting.\n'
+        owner_detail="unknown"
+        owner_name="$(busctl --user --timeout=2 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.freedesktop.Notifications 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p' || true)"
+        owner_is_marathon=0
+        if [[ -n "$owner_name" ]]; then
+            owner_pid="$(busctl --user --timeout=2 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s "$owner_name" 2>/dev/null | sed -n 's/^u \([0-9]*\)$/\1/p' || true)"
+            if [[ -n "$owner_pid" && -r "/proc/$owner_pid/comm" ]]; then
+                owner_comm="$(tr -d '\r\n' < "/proc/$owner_pid/comm" 2>/dev/null || true)"
+                owner_detail="${owner_comm:-pid} (PID ${owner_pid}, ${owner_name})"
+                if [[ "$owner_comm" == "quickshell" && -r "/proc/$owner_pid/cmdline" ]]; then
+                    owner_cmd="$(tr '\0' ' ' < "/proc/$owner_pid/cmdline" 2>/dev/null || true)"
+                    if [[ "$owner_cmd" == *"$QUICKSHELL_DIR/shell.qml"* || "$owner_cmd" == *"$REPO_ROOT/shell.qml"* ]]; then
+                        owner_is_marathon=1
+                    fi
+                fi
+            elif [[ -n "$owner_pid" ]]; then
+                owner_detail="PID ${owner_pid} (${owner_name})"
+            else
+                owner_detail="$owner_name"
+            fi
+        fi
+        if [[ "$owner_is_marathon" -eq 1 ]]; then
+            printf '  [OK]   org.freedesktop.Notifications owned by MARATHON: %s\n' "$owner_detail"
+        else
+            printf '  [WARN] org.freedesktop.Notifications already owned by: %s\n' "$owner_detail"
+            printf '         MARATHON NotificationsAdapter will disable NotificationServer instead of fighting.\n'
+        fi
     elif [[ "$owner" == "b false" ]]; then
         printf '  [OK]   org.freedesktop.Notifications is unowned -> ready for MARATHON NotificationServer.\n'
     else
@@ -57,16 +83,17 @@ fi
 
 printf '\n[5] Verified Open-Source Fonts\n'
 if command -v fc-list >/dev/null 2>&1; then
-    for fam in "JetBrains Mono" "Space Grotesk" "Inter" "IBM Plex Mono"; do
+    for fam in "JetBrains Mono" "Space Grotesk" "Space Mono" "Inter"; do
         count="$(fc-list ":family=${fam}" file 2>/dev/null | wc -l || echo 0)"
         printf '  %-16s matched font files: %s\n' "$fam" "$count"
     done
 fi
 
-printf '\n[6] Profile Isolation Status\n'
+printf '\n[6] Standard Dotfiles & Backup Status\n'
 printf '  Repo path            : %s\n' "$REPO_ROOT"
-printf '  Isolated install dir : %s (%s)\n' "$TARGET_DIR" "$([[ -d "$TARGET_DIR" ]] && echo present || echo not installed)"
-printf '  User ~/.config/hypr  : %s\n' "$([[ -d "$XDG_CONFIG_HOME/hypr" ]] && echo untouched/present || echo absent)"
+printf '  Hyprland config dir  : %s (%s)\n' "$HYPR_DIR" "$([[ -f "$HYPR_DIR/hyprland.lua" ]] && echo 'hyprland.lua present' || { [[ -d "$HYPR_DIR" ]] && echo present || echo absent; })"
+printf '  Quickshell config dir: %s (%s)\n' "$QUICKSHELL_DIR" "$([[ -f "$QUICKSHELL_DIR/shell.qml" ]] && echo 'shell.qml present' || { [[ -d "$QUICKSHELL_DIR" ]] && echo present || echo absent; })"
+printf '  Backup archive root  : %s (%s)\n' "$BACKUP_ROOT" "$([[ -d "$BACKUP_ROOT" ]] && echo present || echo none yet)"
 
 printf '\n[7] Repository Static & Test Checks\n'
 if command -v python3 >/dev/null 2>&1; then
@@ -75,4 +102,22 @@ if command -v python3 >/dev/null 2>&1; then
 else
     echo "  python3 not installed"
 fi
+
+printf '\n[8] System Themes & Battery Charge Control (read-only)\n'
+if [[ -x "$REPO_ROOT/scripts/battery-charge-ctl.sh" ]]; then
+    printf '  Battery control probe: %s\n' "$("$REPO_ROOT/scripts/battery-charge-ctl.sh" probe 2>/dev/null || echo unavailable)"
+fi
+sddm_active="$(grep -hE '^Current=' /etc/sddm.conf.d/*.conf 2>/dev/null | tail -n 1 | cut -d= -f2 || echo unset)"
+printf '  SDDM active theme    : %s (marathon-tactical installed: %s)\n' \
+    "${sddm_active:-unset}" \
+    "$([[ -f /usr/share/sddm/themes/marathon-tactical/Main.qml ]] && echo yes || echo no)"
+ply_active="$(sed -n 's/^Theme=//p' /etc/plymouth/plymouthd.conf 2>/dev/null | head -n 1 || echo unset)"
+printf '  Plymouth active theme: %s (marathon-tactical installed: %s)\n' \
+    "${ply_active:-unset}" \
+    "$([[ -f /usr/share/plymouth/themes/marathon-tactical/marathon-tactical.plymouth ]] && echo yes || echo no)"
+printf '  Battery udev rule    : %s\n' "$([[ -f /etc/udev/rules.d/99-marathon-battery.rules ]] && echo installed || echo absent)"
+cursor_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/GeometricLime"
+printf '  GeometricLime cursor : %s (hyprcursors: %s)\n' \
+    "$([[ -f "$cursor_dir/cursors/default" ]] && echo installed || echo absent)" \
+    "$([[ -f "$cursor_dir/hyprcursors/default.hlc" ]] && echo yes || echo no)"
 

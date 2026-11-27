@@ -1,5 +1,8 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
+import "../../ui/logic/HyprLua.js" as HyprLua
 
 QtObject {
     id: root
@@ -7,6 +10,24 @@ QtObject {
     readonly property bool available: Hyprland.workspaces !== null
     property bool loading: false
     property string errorMessage: available ? "" : "HYPRLAND IPC UNAVAILABLE"
+
+    readonly property string _hyprConfigDir: {
+        var xdg = Quickshell.env("XDG_CONFIG_HOME")
+        if (xdg && String(xdg) !== "") return String(xdg).replace(/\/+$/, "") + "/hypr"
+        var home = Quickshell.env("HOME")
+        return ((home && String(home) !== "" ? String(home) : "/tmp") + "/.config/hypr")
+    }
+    property bool _luaLatched: false
+    property bool _luaConfigExists: false
+    readonly property bool _useLua: Hyprland.usingLua || _luaLatched || _luaConfigExists
+
+    property Process _luaProbe: Process {
+        command: ["test", "-f", root._hyprConfigDir + "/hyprland.lua"]
+        running: true
+        onExited: function(code, _status) {
+            if (code === 0) root._luaConfigExists = true
+        }
+    }
 
     readonly property int activeWorkspaceId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     readonly property string focusedMonitorName: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
@@ -73,6 +94,9 @@ QtObject {
 
     property Connections hyprEvents: Connections {
         target: Hyprland
+        function onUsingLuaChanged() {
+            if (Hyprland.usingLua) root._luaLatched = true
+        }
         function onRawEvent(event) {
             if (!event || !event.name) return
             var n = event.name
@@ -90,7 +114,7 @@ QtObject {
         if (!available) return
         var num = parseInt(id, 10)
         if (isNaN(num)) return
-        Hyprland.dispatch("workspace " + num)
+        Hyprland.dispatch(HyprLua.dispatchExpr(root._useLua, "workspace", String(num)))
         workspaceSwitched(num)
     }
 
@@ -98,7 +122,13 @@ QtObject {
         if (!available) return
         var num = parseInt(id, 10)
         if (isNaN(num)) return
-        Hyprland.dispatch("movetoworkspace " + num)
+        Hyprland.dispatch(HyprLua.dispatchExpr(root._useLua, "movetoworkspace", String(num)))
+    }
+
+    function cycleWorkspace(delta) {
+        if (!available) return
+        var dir = (Number(delta) < 0) ? "r-1" : "r+1"
+        Hyprland.dispatch(HyprLua.dispatchExpr(root._useLua, "workspace", dir))
     }
 }
 

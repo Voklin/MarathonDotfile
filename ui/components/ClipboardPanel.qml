@@ -17,6 +17,26 @@ Item {
     property int selectedIndex: 0
     property bool confirmClear: false
     property string searchQuery: ""
+    property bool copyFeedbackActive: false
+
+    readonly property var selectedItem: (filteredItems.length > 0 && selectedIndex >= 0 && selectedIndex < filteredItems.length)
+        ? filteredItems[selectedIndex]
+        : null
+
+    Timer {
+        id: copyFeedbackTimer
+        interval: 1400
+        repeat: false
+        onTriggered: root.copyFeedbackActive = false
+    }
+
+    Connections {
+        target: root.utilities
+        function onClipboardCopied(_label) {
+            root.copyFeedbackActive = true
+            copyFeedbackTimer.restart()
+        }
+    }
 
     readonly property var filteredItems: {
         if (!utilities || !utilities.clipboardAvailable) return []
@@ -45,6 +65,14 @@ Item {
         closeRequested()
     }
 
+    function copySelectedKeepOpen() {
+        if (filteredItems.length === 0 || selectedIndex < 0 || selectedIndex >= filteredItems.length) return
+        var item = filteredItems[selectedIndex]
+        if (utilities) utilities.copyClipboardItem(item.id)
+        copyFeedbackActive = true
+        copyFeedbackTimer.restart()
+    }
+
     function moveSelection(delta) {
         if (filteredItems.length === 0) return
         var next = Math.max(0, Math.min(filteredItems.length - 1, selectedIndex + delta))
@@ -59,6 +87,7 @@ Item {
     }
 
     onOpenChanged: {
+        copyFeedbackActive = false
         if (open) {
             confirmClear = false
             selectedIndex = 0
@@ -67,6 +96,8 @@ Item {
             searchQuery = ""
             if (utilities) utilities.refreshClipboard()
             clipSearch.focusInput()
+        } else {
+            clipSearch.unfocusInput()
         }
     }
 
@@ -133,6 +164,12 @@ Item {
                     Keys.onUpPressed: function(event) {
                         root.moveSelection(-1)
                         event.accepted = true
+                    }
+                    Keys.onPressed: function(event) {
+                        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C) {
+                            root.copySelectedKeepOpen()
+                            event.accepted = true
+                        }
                     }
                 }
 
@@ -294,6 +331,66 @@ Item {
                 }
             }
 
+            // Full-text preview drawer for selected entry
+            Rectangle {
+                id: previewBox
+                visible: root.selectedItem !== null
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? Math.min(78, previewCol.implicitHeight + Tokens.spaceSm * 2) : 0
+                color: Tokens.surfacePressed
+                border.width: Tokens.borderWidth
+                border.color: root.copyFeedbackActive ? Tokens.signal : Tokens.borderSubtle
+                clip: true
+
+                ColumnLayout {
+                    id: previewCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Tokens.spaceSm
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spaceXs
+
+                        Text {
+                            text: "PREVIEW // " + (root.selectedItem ? (root.selectedItem.kind || "TEXT") : "TEXT")
+                            color: Tokens.muted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.fontMicro
+                            font.bold: true
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        StatusPill {
+                            visible: root.copyFeedbackActive
+                            text: "COPIED"
+                            tone: "signal"
+                        }
+
+                        Text {
+                            text: root.selectedItem ? ((root.selectedItem.charCount || 0) + " CHARS") : ""
+                            color: Tokens.muted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.fontMicro
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.selectedItem ? (root.selectedItem.text || root.selectedItem.preview || "") : ""
+                        color: Tokens.text
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.fontMicro
+                        wrapMode: Text.WrapAnywhere
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
             // Footer controls
             RowLayout {
                 Layout.fillWidth: true
@@ -301,11 +398,22 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.utilities && root.utilities.statusNote !== "" ? root.utilities.statusNote : "ENTER COPIES & CLOSES // ESC DISMISSES"
-                    color: Tokens.muted
+                    text: root.copyFeedbackActive
+                        ? "COPIED TO WAYLAND CLIPBOARD"
+                        : (root.utilities && root.utilities.statusNote !== "" ? root.utilities.statusNote : "ENTER COPIES & CLOSES // CTRL+C COPIES")
+                    color: root.copyFeedbackActive ? Tokens.signal : Tokens.muted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro
                     elide: Text.ElideRight
+                }
+
+                TacticalButton {
+                    text: root.copyFeedbackActive ? "COPIED" : "COPY"
+                    enabledState: root.selectedItem !== null
+                    variant: root.copyFeedbackActive ? "primary" : "default"
+                    implicitHeight: Tokens.controlHeightSm
+                    reducedMotion: root.reducedMotion
+                    onClicked: root.copySelectedKeepOpen()
                 }
 
                 TacticalButton {

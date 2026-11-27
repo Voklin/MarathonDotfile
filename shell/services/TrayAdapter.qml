@@ -25,7 +25,8 @@ QtObject {
                 tooltip: String(it.tooltipTitle || it.title || ""),
                 icon: String(it.icon || ""),
                 status: st,
-                hasMenu: it.hasMenu === true
+                hasMenu: it.hasMenu === true,
+                onlyMenu: it.onlyMenu === true || (it.hasMenu === true && String(it.id || "").toLowerCase() === "nm-applet")
             })
         }
         return out
@@ -35,6 +36,12 @@ QtObject {
         for (var i = 0; i < _native.length; ++i)
             if (_native[i] && String(_native[i].id) === String(id)) return _native[i]
         return null
+    }
+
+    function menuHandle(id) {
+        var it = _find(id)
+        if (!it || !it.hasMenu) return null
+        return it.menu || null
     }
 
     function activate(id) {

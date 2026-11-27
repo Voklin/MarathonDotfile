@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime color-picker</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+</defs>
+<g filter="url(#shadow)">
+  <g transform="rotate(-45 48 208)">
+    <!-- Needle + calibrated glass barrel centered on y=208 -->
+    <path d="M48 208 L70 196 H162 V220 H70 Z" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Internal lime fluid level indicator -->
+    <rect x="82" y="203" width="66" height="10" rx="2" fill="#c6ff24" stroke="#050505" stroke-width="2.5"/>
+    <!-- Precision cross-guard collar -->
+    <rect x="158" y="182" width="16" height="52" rx="4" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Symmetrical rounded squeeze bulb -->
+    <path d="M174 189 H220 A19 19 0 0 1 220 227 H174 Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Tip sampling dot -->
+    <circle cx="52" cy="208" r="2.2" fill="#050505"/>
+  </g>
+</g>
+</svg>

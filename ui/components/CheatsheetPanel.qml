@@ -64,6 +64,8 @@ Item {
             searchQuery = ""
             keySearch.text = ""
             keySearch.focusInput()
+        } else {
+            keySearch.unfocusInput()
         }
     }
 
@@ -186,6 +188,7 @@ Item {
                             id: catBtn
                             required property string modelData
                             text: catBtn.modelData
+                            pill: true
                             active: root.categoryFilter === catBtn.modelData
                             variant: active ? "primary" : "default"
                             implicitHeight: Tokens.controlHeightSm

@@ -22,17 +22,17 @@
 
 ## Живая синхронизация палитры
 
-Когда в **Settings Hub** (`Appearance -> Sync App Themes`) включена опция `appThemeSyncEnabled`, `SettingsAdapter.qml` автоматически обновляет все файлы в `~/.config/marathon-tactical/apps/generated/` при смене корпоративной фракции, поверхностной темы (`TACTICAL` / `DEEP_VOID` / `STEALTH_SLATE`) или пользовательского акцента.
+Когда в **Settings Hub** (`Appearance -> Sync App Themes`) включена опция `appThemeSyncEnabled`, `SettingsAdapter.qml` автоматически обновляет все файлы в `~/.config/quickshell/apps/generated/` при смене корпоративной фракции, поверхностной темы (`TACTICAL` / `DEEP_VOID` / `STEALTH_SLATE`) или пользовательского акцента.
 
-## Безопасное применение (Opt-in)
+## Развёртывание и безопасный откат
 
-Конфиги **не** перезаписывают `~/.config/*` при обычной установке:
+При стандартной установке (`bash scripts/install.sh`) темы приложений применяются автоматически с предварительным резервным копированием существующих пользовательских конфигов (для пропуска передайте `--no-app-themes`):
 
 ```bash
 # Предпросмотр изменений без записи:
 bash scripts/apply-themes.sh --dry-run
 
-# Применить темы с автоматическим резервным копированием в ~/.config/marathon-tactical-app-backups/:
+# Применить или обновить темы вручную (с бэкапом в ~/.config/marathon-tactical-app-backups/):
 bash scripts/apply-themes.sh
 
 # Полный откат предыдущих пользовательских конфигов приложений:

@@ -15,6 +15,7 @@ fi
 "$PYTHON_BIN" scripts/check_qml.py
 "$PYTHON_BIN" tests/test_contracts_and_assets.py
 MARATHON_TEST_BASH="$BASH" "$PYTHON_BIN" tests/test_installer.py
+"$PYTHON_BIN" tests/test_cachyos_linux.py
 "$PYTHON_BIN" tests/run_tests.py
 
 if command -v bash >/dev/null 2>&1; then
@@ -29,9 +30,18 @@ if command -v bash >/dev/null 2>&1; then
     bash -n scripts/apply-themes.sh
     bash -n scripts/shell-ctl.sh
     bash -n scripts/onboarding.sh
+    bash -n scripts/backlight-ctl.sh
+    bash -n scripts/battery-charge-ctl.sh
+    bash -n scripts/install-system-themes.sh
+    bash -n scripts/probe-temp-sensor.sh
+    bash -n scripts/wallpaper-ctl.sh
+    bash -n scripts/lock-telemetry.sh
+    bash -n scripts/idle-ctl.sh
+    bash -n scripts/wifi-ctl.sh
     bash scripts/install.sh --dry-run >/dev/null
     bash scripts/uninstall.sh --dry-run >/dev/null
     bash scripts/apply-themes.sh --dry-run >/dev/null
+    bash scripts/install-system-themes.sh --dry-run --yes >/dev/null
     echo "Bash syntax & --dry-run PASS."
 fi
 

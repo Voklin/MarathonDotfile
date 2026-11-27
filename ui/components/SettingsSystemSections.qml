@@ -137,8 +137,8 @@ Item {
             label: "Power Profile (UPower / power-profiles-daemon)"
             sublabel: (root.backend && root.backend.battery && root.backend.battery.available)
                 ? (root.backend.battery.percentage + "% " + root.backend.battery.stateLabel)
-                : "AC DIRECT (NO BATTERY)"
-            enabledState: root.backend && root.backend.battery ? root.backend.battery.available : false
+                : ((root.backend && root.backend.battery && root.backend.battery.powerProfilesAvailable) ? "AC DIRECT // ACTIVE PROFILE" : "AC DIRECT (NO BATTERY)")
+            enabledState: root.backend && root.backend.battery ? (root.backend.battery.available || root.backend.battery.powerProfilesAvailable) : false
             selectedId: root.backend && root.backend.battery ? root.backend.battery.powerProfile : "balanced"
             options: [
                 { id: "power-saver", label: "POWER SAVER" },
@@ -147,6 +147,27 @@ Item {
             ]
             reducedMotion: root.reducedMotion
             onOptionSelected: function(id) { if (root.backend && root.backend.battery) root.backend.battery.setPowerProfile(id) }
+        }
+
+        SettingsChoiceGroup {
+            Layout.fillWidth: true
+            label: "Battery Charging Mode (Fast / Normal / Conservation)"
+            sublabel: (root.backend && root.backend.battery && root.backend.battery.chargeModesAvailable)
+                ? (root.backend.battery.chargeModeBusy
+                    ? "APPLYING..."
+                    : ("ACTIVE: " + String(root.backend.battery.chargeMode || "unknown").toUpperCase()))
+                : "SYSFS CHARGE_TYPES UNAVAILABLE"
+            enabledState: root.backend && root.backend.battery
+                ? (root.backend.battery.chargeModesAvailable && !root.backend.battery.chargeModeBusy)
+                : false
+            selectedId: root.backend && root.backend.battery ? root.backend.battery.chargeMode : ""
+            options: [
+                { id: "fast", label: "FAST CHARGE" },
+                { id: "normal", label: "NORMAL" },
+                { id: "conservation", label: "CONSERVATION" }
+            ]
+            reducedMotion: root.reducedMotion
+            onOptionSelected: function(id) { if (root.backend && root.backend.battery) root.backend.battery.setChargeMode(id) }
         }
     }
 
@@ -180,12 +201,13 @@ Item {
             sublabel: {
                 if (!root.backend || !root.backend.network || !root.backend.network.available) return "NETWORKMANAGER UNAVAILABLE"
                 if (root.backend.network.errorMessage !== "") return root.backend.network.errorMessage
-                if (root.backend.network.connected) return root.backend.network.ssid + " (" + root.backend.network.signalStrength + "%) // " + root.backend.network.ipAddress
+                if (root.backend.network.wifiConnected) return root.backend.network.wifiSsid + " (" + root.backend.network.wifiSignal + "%) // " + root.backend.network.ipAddress
+                if (root.backend.network.ethernetConnected) return "ETHERNET (" + root.backend.network.ethernetName + ") // WIFI " + (root.backend.network.wifiEnabled ? "IDLE" : "OFF")
                 return root.backend.network.wifiEnabled ? "RADIO ON // DISCONNECTED" : "RADIO DISABLED"
             }
-            iconName: (root.backend && root.backend.network && root.backend.network.connected) ? "wifi" : "wifi-off"
+            iconName: (root.backend && root.backend.network && root.backend.network.wifiConnected) ? "wifi" : "wifi-off"
             checked: root.backend && root.backend.network ? root.backend.network.wifiEnabled : false
-            enabledState: root.backend && root.backend.network ? root.backend.network.available : false
+            enabledState: root.backend && root.backend.network ? (root.backend.network.available && !root.backend.network.wifiBusy) : false
             reducedMotion: root.reducedMotion
             onToggled: if (root.backend && root.backend.network) root.backend.network.toggleWifi()
         }
@@ -267,7 +289,7 @@ Item {
                                 reducedMotion: root.reducedMotion
                                 onClicked: {
                                     if (!root.backend || !root.backend.network) return
-                                    if (netRow.modelData.connected) root.backend.network.disconnect()
+                                    if (netRow.modelData.connected) root.backend.network.disconnectWifi()
                                     else root.backend.network.connectNetwork(netRow.modelData.ssid)
                                 }
                             }
@@ -374,7 +396,7 @@ Item {
     }
 
     // =========================================================================
-    // 16. CONFIG & ISOLATED OVERRIDES
+    // 16. CONFIG & HYPRLAND OVERRIDES
     // =========================================================================
     ColumnLayout {
         id: secConfig
@@ -399,7 +421,7 @@ Item {
                 spacing: Tokens.spaceXs
 
                 Text {
-                    text: "ISOLATED PERSISTENCE PATHS (NEVER TOUCHES ~/.config/hypr/)"
+                    text: "PERSISTENCE PATHS (~/.config/quickshell & ~/.config/hypr)"
                     color: Tokens.signal
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro

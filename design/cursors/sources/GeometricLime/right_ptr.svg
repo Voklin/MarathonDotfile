@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime right_ptr</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+<path id="cursor" fill-rule="evenodd" d="M0 0 112 115 0 157Z M24 57 24 123 70 107Z"/>
+</defs>
+<g filter="url(#shadow)"><use href="#cursor" transform="translate(163.352819688 47.413536247) scale(-1.026579156083 1.026579156083)" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

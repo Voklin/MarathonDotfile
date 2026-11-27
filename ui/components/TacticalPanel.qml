@@ -21,103 +21,103 @@ Rectangle {
     readonly property int topBannerHeight: hasHeader ? 24 : 0
 
     implicitWidth: 280
-    implicitHeight: topBannerHeight + layoutCol.implicitHeight + contentPadding * 2
+    implicitHeight: (hasHeader ? (topBannerHeight + border.width) : 0) + layoutCol.implicitHeight + contentPadding * 2
     color: alertState ? Tokens.alertSurface : Tokens.surface
     border.width: Tokens.borderWidth
-    border.color: alertState ? Tokens.alert : (availableState ? Tokens.borderStrong : Tokens.borderSubtle)
-    radius: Tokens.cornerRadius
+    border.color: alertState ? Tokens.alert : (availableState ? Tokens.border : Tokens.borderSubtle)
+    radius: Tokens.radiusPanel
+    clip: radius > 0
 
-    // Full-Bleed Solid Marathon Top Header Band (+  CODE // STATUS  + with 2x2 pixel matrix)
+    // Refined Tactical Header Band (Marathon top phosphor/volt rule + left strip)
     Rectangle {
         id: fullBleedBanner
         visible: root.hasHeader
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        anchors.leftMargin: root.border.width
+        anchors.rightMargin: root.border.width
+        anchors.topMargin: root.border.width
         height: root.topBannerHeight
-        color: root.alertState ? Tokens.alert : (root.availableState ? Tokens.signal : Tokens.surfacePressed)
+        topLeftRadius: Math.max(0, root.radius - root.border.width)
+        topRightRadius: Math.max(0, root.radius - root.border.width)
+        color: root.alertState ? Tokens.alertSurface : Tokens.surfaceElevated
+
+        // Top Marathon-style header bar accent (inset past corner radius to prevent corner bleed)
+        Rectangle {
+            height: 2
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: Math.max(0, root.radius)
+            anchors.rightMargin: Math.max(0, root.radius)
+            color: root.alertState ? Tokens.alert : (root.availableState ? Tokens.signal : Tokens.borderSubtle)
+        }
+
+        Rectangle {
+            width: 3
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.topMargin: Math.max(0, root.radius)
+            color: root.alertState ? Tokens.alert : (root.availableState ? Tokens.signal : Tokens.borderSubtle)
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            color: root.alertState ? Tokens.alert : Tokens.borderSubtle
+        }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Tokens.spaceSm
+            anchors.leftMargin: Tokens.spaceMd
             anchors.rightMargin: Tokens.spaceSm
             spacing: Tokens.spaceSm
-
-            // Left registration crosshair (+) from Marathon EXFILTRATED / Contract headers
-            Text {
-                text: "+"
-                color: root.availableState || root.alertState ? Tokens.textOnSignal : Tokens.muted
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.fontBody
-                font.bold: true
-            }
 
             Text {
                 Layout.fillWidth: true
                 text: root.code !== "" ? root.code : root.title
-                color: root.availableState || root.alertState ? Tokens.textOnSignal : Tokens.muted
+                color: root.alertState ? Tokens.alert : (root.availableState ? Tokens.muted : Tokens.textDisabled)
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.fontMicro
                 font.bold: true
+                font.letterSpacing: 0.6
                 elide: Text.ElideRight
-            }
-
-            // 2x2 Pixel-Matrix Dither Cluster (from Marathon Vault/Implant item headers)
-            Grid {
-                columns: 2
-                spacing: 2
-                Repeater {
-                    model: 4
-                    delegate: Rectangle {
-                        width: 3
-                        height: 3
-                        color: root.availableState || root.alertState ? Tokens.textOnSignal : Tokens.muted
-                    }
-                }
-            }
-
-            Text {
-                text: "+"
-                color: root.availableState || root.alertState ? Tokens.textOnSignal : Tokens.muted
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.fontBody
-                font.bold: true
             }
         }
     }
 
-    // Bottom corner target brackets
+    // Crisp 4-sided outer frame overlay (keeps top/side borders intact above banner & clips)
     Rectangle {
-        visible: root.showCornerTicks
+        anchors.fill: parent
+        z: 5
+        color: "transparent"
+        radius: root.radius
+        border.width: root.border.width
+        border.color: root.border.color
+    }
+
+    // Understated bottom-right registration bracket (only when sharp corners; inset on rounded panels)
+    Rectangle {
+        visible: root.showCornerTicks && root.radius === 0
+        z: 6
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         width: Tokens.spaceSm
         height: Tokens.borderWidth * 2
-        color: root.alertState ? Tokens.alert : Tokens.signal
+        color: root.alertState ? Tokens.alert : Tokens.signalMuted
     }
     Rectangle {
-        visible: root.showCornerTicks
+        visible: root.showCornerTicks && root.radius === 0
+        z: 6
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         width: Tokens.borderWidth * 2
         height: Tokens.spaceSm
-        color: root.alertState ? Tokens.alert : Tokens.signal
-    }
-    Rectangle {
-        visible: root.showCornerTicks
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        width: Tokens.spaceSm
-        height: Tokens.borderWidth * 2
-        color: root.alertState ? Tokens.alert : Tokens.borderStrong
-    }
-    Rectangle {
-        visible: root.showCornerTicks
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        width: Tokens.borderWidth * 2
-        height: Tokens.spaceSm
-        color: root.alertState ? Tokens.alert : Tokens.borderStrong
+        color: root.alertState ? Tokens.alert : Tokens.signalMuted
     }
 
     ColumnLayout {
@@ -126,7 +126,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.topMargin: root.topBannerHeight + root.contentPadding
+        anchors.topMargin: (root.hasHeader ? (root.topBannerHeight + root.border.width) : 0) + root.contentPadding
         anchors.leftMargin: root.contentPadding
         anchors.rightMargin: root.contentPadding
         anchors.bottomMargin: root.contentPadding
@@ -148,28 +148,6 @@ Rectangle {
                 elide: Text.ElideRight
             }
 
-            // Stepped 2-row Pixel-Checkerboard Decal (from Marathon Grey Decal Sheet & Contracts UI)
-            Canvas {
-                id: checkerDecal
-                visible: root.title !== ""
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 10
-                Connections {
-                    target: Tokens
-                    function onFactionIdChanged() { checkerDecal.requestPaint() }
-                }
-                onPaint: {
-                    var ctx = getContext("2d")
-                    ctx.reset()
-                    ctx.clearRect(0, 0, width, height)
-                    ctx.fillStyle = (root.alertState ? Tokens.alert : Tokens.borderStrong).toString()
-                    for (var i = 0; i < 8; ++i) {
-                        var y = (i % 2 === 0) ? 0 : 5
-                        ctx.fillRect(i * 5, y, 5, 4)
-                    }
-                }
-            }
-
             StatusPill {
                 visible: root.statusText !== ""
                 text: root.statusText
@@ -180,8 +158,8 @@ Rectangle {
         HudDivider {
             visible: root.title !== "" || root.statusText !== ""
             Layout.fillWidth: true
-            withTicks: true
-            lineColor: root.alertState ? Tokens.alert : Tokens.border
+            withTicks: false
+            lineColor: root.alertState ? Tokens.alert : Tokens.borderSubtle
         }
 
         ColumnLayout {

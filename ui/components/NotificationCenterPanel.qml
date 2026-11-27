@@ -115,23 +115,40 @@ Item {
                         width: notifList.width
                         implicitHeight: nCol.implicitHeight + Tokens.spaceMd * 2
                         height: implicitHeight
-                        color: nDel.isCritical ? Tokens.alertSurface : Tokens.surfacePressed
+                        radius: Tokens.cornerRadius
+                        color: nDel.isCritical
+                            ? Tokens.alertSurface
+                            : (cardMouse.containsMouse ? Tokens.surfaceElevated : Tokens.surfacePressed)
                         border.width: Tokens.borderWidth
-                        border.color: nDel.isCritical ? Tokens.alert : Tokens.border
+                        border.color: nDel.isCritical
+                            ? Tokens.alert
+                            : (cardMouse.containsMouse ? Tokens.signal : Tokens.border)
 
-                        // Left urgency accent rail
+                        MouseArea {
+                            id: cardMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.notifications.activate(nDel.modelData.id)
+                        }
+
+                        // Left urgency accent rail (inset inside border)
                         Rectangle {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
+                            anchors.leftMargin: nDel.border.width
+                            anchors.topMargin: nDel.border.width
+                            anchors.bottomMargin: nDel.border.width
                             width: 3
-                            color: nDel.isCritical ? Tokens.alert : (nDel.modelData.urgency === "low" ? Tokens.borderSubtle : Tokens.signal)
+                            color: nDel.isCritical ? Tokens.alert : (nDel.modelData.urgency === "low" ? Tokens.borderSubtle : Tokens.tacticalBlue)
                         }
 
                         ColumnLayout {
                             id: nCol
                             anchors.fill: parent
                             anchors.margins: Tokens.spaceMd
+                            anchors.leftMargin: Tokens.spaceMd + 2
                             spacing: Tokens.spaceXs
 
                             RowLayout {
@@ -144,6 +161,8 @@ Item {
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.fontMicro
                                     font.bold: true
+                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: 160
                                 }
 
                                 Text {
@@ -152,14 +171,15 @@ Item {
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.fontMicro
                                     Layout.fillWidth: true
+                                    elide: Text.ElideRight
                                 }
 
                                 TacticalButton {
                                     text: ""
                                     iconName: "close"
                                     variant: "ghost"
-                                    implicitWidth: 22
-                                    implicitHeight: 22
+                                    implicitWidth: 24
+                                    implicitHeight: 24
                                     reducedMotion: root.reducedMotion
                                     onClicked: root.notifications.dismiss(nDel.modelData.id)
                                 }
@@ -196,7 +216,8 @@ Item {
                                         id: actDel
                                         required property var modelData
                                         text: actDel.modelData.label
-                                        variant: nDel.isCritical ? "danger" : "default"
+                                        pill: true
+                                        variant: nDel.isCritical ? "danger" : "concrete"
                                         implicitHeight: Tokens.controlHeightSm
                                         reducedMotion: root.reducedMotion
                                         onClicked: root.notifications.invokeAction(nDel.modelData.id, actDel.modelData.id)

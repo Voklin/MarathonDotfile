@@ -156,7 +156,7 @@ Item {
 
         TacticalToggle {
             Layout.fillWidth: true
-            label: "Variable Refresh Rate (misc:vfr)"
+            label: "Variable Refresh Rate (debug:vfr)"
             sublabel: "Lowers frame rate on static screens to save laptop power"
             checked: root.s ? root.s.hyprVfrEnabled : true
             reducedMotion: root.reducedMotion
@@ -390,9 +390,9 @@ Item {
         SettingsChoiceGroup {
             Layout.fillWidth: true
             label: "Keyboard Layouts (kb_layout)"
-            sublabel: root.s ? root.s.kbLayout.toUpperCase() : "US"
+            sublabel: root.s ? root.s.kbLayout.toUpperCase() : "US,RU"
             highlighted: root.matches("keyboard layout ru us de")
-            selectedId: root.s ? root.s.kbLayout : "us"
+            selectedId: root.s ? root.s.kbLayout : "us,ru"
             options: [
                 { id: "us", label: "US" },
                 { id: "us,ru", label: "US + RU" },
@@ -480,6 +480,22 @@ Item {
             ]
             reducedMotion: root.reducedMotion
             onOptionSelected: function(id) { if (root.s) root.s.setSetting("followMouse", parseInt(id, 10)) }
+        }
+
+        SettingsChoiceGroup {
+            Layout.fillWidth: true
+            label: "Cursor Size (GeometricLime)"
+            sublabel: "Applies live via hyprctl & exports XCURSOR_SIZE / HYPRCURSOR_SIZE"
+            highlighted: root.matches("cursor size pointer geometriclime")
+            selectedId: String(root.s ? root.s.cursorSize : 32)
+            options: [
+                { id: "24", label: "24 PX" },
+                { id: "32", label: "32 PX" },
+                { id: "40", label: "40 PX" },
+                { id: "48", label: "48 PX" }
+            ]
+            reducedMotion: root.reducedMotion
+            onOptionSelected: function(id) { if (root.s) root.s.setSetting("cursorSize", parseInt(id, 10)) }
         }
 
         TacticalToggle {
@@ -653,10 +669,10 @@ Item {
 
         TacticalToggle {
             Layout.fillWidth: true
-            label: "Opt-In Bare Super Key Launcher (bindr SUPER_L)"
-            sublabel: "Disabled by default for safety; test Super+chords on CachyOS before enabling"
-            iconName: "warning"
-            checked: root.s ? root.s.bareSuperLauncher : false
+            label: "Bare Super Key Launcher (release SUPER_L)"
+            sublabel: "Opens Launcher on Super key release without intercepting Super+key chords"
+            iconName: "grid"
+            checked: root.s ? root.s.bareSuperLauncher : true
             reducedMotion: root.reducedMotion
             onToggled: function(next) { if (root.s) root.s.setSetting("bareSuperLauncher", next) }
         }
@@ -1088,7 +1104,7 @@ Item {
                 spacing: Tokens.spaceXs
 
                 Text {
-                    text: "ISOLATED SESSION AUTOSTART (exec-once)"
+                    text: "SESSION AUTOSTART (exec-once)"
                     color: Tokens.signal
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro

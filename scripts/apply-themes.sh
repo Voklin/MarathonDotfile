@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MARATHON Tactical — Explicit Opt-In External App Theme Deployer & Restorer
+# MARATHON Tactical — External App Theme Deployer & Restorer
 # Safely deploys redesigned MARATHON configs into ~/.config/* WITH automatic backup
 # to ~/.config/marathon-tactical-app-backups/<timestamp>/ and full --restore support.
 # Never modifies ~/.config/hypr/, ~/.config/quickshell/, display managers, or sshd.
@@ -9,13 +9,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-TARGET_DIR="${XDG_CONFIG_HOME}/marathon-tactical"
+QUICKSHELL_DIR="${XDG_CONFIG_HOME}/quickshell"
 BACKUP_ROOT="${XDG_CONFIG_HOME}/marathon-tactical-app-backups"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="${BACKUP_ROOT}/${TIMESTAMP}-<unique-id>"
 
-if [[ -d "${TARGET_DIR}/apps" ]]; then
-    SOURCE_APPS="${TARGET_DIR}/apps"
+if [[ -d "${QUICKSHELL_DIR}/apps" ]]; then
+    SOURCE_APPS="${QUICKSHELL_DIR}/apps"
 else
     SOURCE_APPS="${REPO_ROOT}/apps"
 fi
@@ -26,7 +26,7 @@ RESTORE_MODE=0
 
 usage() {
     cat <<'EOF'
-MARATHON Tactical — External App Theme Deployer (Opt-In)
+MARATHON Tactical — External App Theme Deployer & Restorer
 
 Usage:
   bash scripts/apply-themes.sh [--dry-run] [--yes] [--restore] [--help]
@@ -40,7 +40,7 @@ Options:
 Covered apps:
   ghostty, kitty, alacritty, foot, btop, yazi, starship, fastfetch,
   gtk-3.0, gtk-4.0, qt6ct, mpv, imv, zathura.
-  (~/.config/hypr/ and ~/.config/quickshell/ are NEVER modified.)
+  (~/.config/hypr/ and ~/.config/quickshell/ are managed separately by install.sh / uninstall.sh.)
 EOF
 }
 
@@ -74,6 +74,7 @@ LINKS=(
     "yazi/theme.toml|generated/yazi-colors.toml"
     "starship.toml|starship/starship.toml"
     "fastfetch/config.jsonc|fastfetch/config.jsonc"
+    "fastfetch/marathon-logo.txt|fastfetch/marathon-logo.txt"
     "gtk-3.0/settings.ini|gtk-3.0/settings.ini"
     "gtk-4.0/settings.ini|gtk-4.0/settings.ini"
     "qt6ct/colors/marathon-tactical.conf|generated/qt6ct-colors.conf"
@@ -87,6 +88,10 @@ MANAGED_WRITES=(
     "gtk-3.0/gtk.css"
     "gtk-4.0/gtk.css"
     "qt6ct/qt6ct.conf"
+)
+
+LEGACY_RESTORE_PATHS=(
+    "fastfetch/marathon-logo.png"
 )
 
 # Validate all targets BEFORE any mutation. Final file symlinks are supported;
@@ -104,7 +109,7 @@ validate_target() {
 }
 allowed_path() {
     local entry
-    for entry in "${LINKS[@]}" "${MANAGED_WRITES[@]}"; do
+    for entry in "${LINKS[@]}" "${MANAGED_WRITES[@]}" "${LEGACY_RESTORE_PATHS[@]}"; do
         [[ "${entry%%|*}" != "$1" ]] || return 0
     done
     return 1
@@ -244,7 +249,7 @@ EOF
 EOF
                 ;;
             qt6ct/qt6ct.conf)
-                sed "s|~/.config/marathon-tactical/apps/generated/qt6ct-colors.conf|${SOURCE_APPS}/generated/qt6ct-colors.conf|g" \
+                sed "s|~/.config/quickshell/apps/generated/qt6ct-colors.conf|${SOURCE_APPS}/generated/qt6ct-colors.conf|g" \
                     "${SOURCE_APPS}/qt6ct/qt6ct.conf" > "$tmp"
                 ;;
         esac

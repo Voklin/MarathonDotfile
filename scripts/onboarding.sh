@@ -10,9 +10,9 @@ set -euo pipefail
 
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-TARGET_DIR="${XDG_CONFIG_HOME}/marathon-tactical"
-HYPR_LUA="${TARGET_DIR}/hypr/hyprland.lua"
-HYPR_USER_LUA="${TARGET_DIR}/hypr/user-settings.lua"
+HYPR_DIR="${XDG_CONFIG_HOME}/hypr"
+HYPR_LUA="${HYPR_DIR}/hyprland.lua"
+HYPR_USER_LUA="${HYPR_DIR}/user-settings.lua"
 STAGE_DIR="${XDG_DATA_HOME}/marathon-tactical"
 SESSION_NAME="marathon-tactical.desktop"
 SYS_SESSION_DIR="/usr/local/share/wayland-sessions"
@@ -26,7 +26,7 @@ case "${1:-}" in
 esac
 
 conf_var() {
-    # Reads `M.apps.<name> = "value"` or `<name> = "value"` from the isolated Lua profile only.
+    # Reads `M.apps.<name> = "value"` or `<name> = "value"` from the Hyprland Lua profile.
     local name="$1" val=""
     if [[ -f "$HYPR_USER_LUA" ]]; then
         val="$(sed -n "s/^[[:space:]]*M\\.apps\\.${name}[[:space:]]*=[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" -- "$HYPR_USER_LUA" | tail -n 1)"
@@ -61,14 +61,13 @@ if [[ "$mode" == check ]]; then
 fi
 
 # --session-file (opt-in): stage only.
-LAUNCHER="$(command -v marathon-tactical-session 2>/dev/null || true)"
-[[ -n "$LAUNCHER" ]] || LAUNCHER="$HOME/.local/bin/marathon-tactical-session"
+HYPRLAND_BIN="$(command -v Hyprland 2>/dev/null || printf 'Hyprland')"
 mkdir -p -- "$STAGE_DIR"
 cat > "${STAGE_DIR}/${SESSION_NAME}" <<EOF
 [Desktop Entry]
 Name=MARATHON Tactical (Hyprland)
-Comment=Isolated MARATHON Tactical Hyprland Lua profile
-Exec=${LAUNCHER}
+Comment=MARATHON Tactical Hyprland Lua desktop session
+Exec=${HYPRLAND_BIN}
 Type=Application
 DesktopNames=Hyprland
 EOF

@@ -1,6 +1,6 @@
 # MARATHON Tactical — Alacritty Dynamic Faction Palette (RUNNER)
 [colors.primary]
-background = "#080B0A"
+background = "#101216"
 foreground = "#F0F4E8"
 [colors.cursor]
 text = "#080B0A"
@@ -9,11 +9,11 @@ cursor = "#C9FF16"
 text = "#080B0A"
 background = "#C9FF16"
 [colors.normal]
-black = "#141C18"
+black = "#171A20"
 red = "#FF4268"
 green = "#C9FF16"
 yellow = "#F2B705"
 blue = "#8FB812"
-magenta = "#354D24"
+magenta = "#2E343F"
 cyan = "#C9FF16"
 white = "#F0F4E8"

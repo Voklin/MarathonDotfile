@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "../logic/DesktopParsing.js" as Parsing
 
 QtObject {
     id: tokens
@@ -13,17 +14,20 @@ QtObject {
         { id: "SEKIGUCHI", label: "SEKGEN // MINT", corp: "SEKIGUCHI // BIO" }
     ]
 
-    // Runner Emblem & Calling Card System (Emblem Graphic + User-Editable Name & Custom Title)
+    // Runner Emblem & Nameplate System (Marathon MEC Icon + Destiny DEC Horizontal Banner, title-free)
     property string emblemId: "U73_CRUCIFORM"
     property string runnerName: "RUNNER"
-    property string runnerTitle: "OPERATOR"
+    property string customEmblemIconPath: ""
+    property string customEmblemBannerPath: ""
+    readonly property string customEmblemIconUrl: Parsing.toFileUrl(customEmblemIconPath)
+    readonly property string customEmblemBannerUrl: Parsing.toFileUrl(customEmblemBannerPath)
     readonly property var emblems: [
-        { id: "U73_CRUCIFORM", code: "U73 // PURE", motif: "cruciform" },
-        { id: "S50_BOWTIE", code: "BA-SR-001", motif: "bowtie" },
-        { id: "M03_HEXCORE", code: "M03 // FD4", motif: "hexcore" },
-        { id: "N35_CHECKER", code: "N35 // KX8", motif: "checker" },
-        { id: "TRAXUS_ORBIT", code: "TRX // 090", motif: "orbit" },
-        { id: "ONI_SIGNAL", code: "CYAC // ONI", motif: "pill_plus" }
+        { id: "U73_CRUCIFORM", name: "U73 // PURE", serial: "SEC-04", motif: "cruciform" },
+        { id: "SKULL_PROMPT", name: "SKULLPROMPT.EXE", serial: "PRMT-00", motif: "skull" },
+        { id: "APB_FREQUENCY", name: "APB FREQUENCY", serial: "FREQ-81", motif: "frequency" },
+        { id: "CODED_INDEX", name: "CODED INDEX", serial: "IDX-24", motif: "barcode" },
+        { id: "CONFLUX_RADAR", name: "CONFLUX // ARCS", serial: "RDR-09", motif: "radar" },
+        { id: "MIDA_CHEVRON", name: "MIDA ASSET", serial: "MDA-X4", motif: "mida" }
     ]
 
     readonly property var activeEmblem: {
@@ -35,6 +39,14 @@ QtObject {
 
     function setEmblem(nextId) {
         var upper = (nextId || "U73_CRUCIFORM").toUpperCase()
+        var legacyMap = {
+            "S50_BOWTIE": "SKULL_PROMPT",
+            "M03_HEXCORE": "APB_FREQUENCY",
+            "N35_CHECKER": "CODED_INDEX",
+            "TRAXUS_ORBIT": "CONFLUX_RADAR",
+            "ONI_SIGNAL": "MIDA_CHEVRON"
+        }
+        if (legacyMap[upper]) upper = legacyMap[upper]
         for (var i = 0; i < emblems.length; ++i) {
             if (emblems[i].id === upper) {
                 emblemId = upper
@@ -58,9 +70,17 @@ QtObject {
         runnerName = trimmed !== "" ? trimmed : "RUNNER"
     }
 
-    function setRunnerTitle(nextTitle) {
-        var trimmed = (nextTitle || "").trim()
-        runnerTitle = trimmed !== "" ? trimmed : "OPERATOR"
+    function setCustomEmblemIcon(nextPath) {
+        customEmblemIconPath = String(nextPath === undefined || nextPath === null ? "" : nextPath).trim()
+    }
+
+    function setCustomEmblemBanner(nextPath) {
+        customEmblemBannerPath = String(nextPath === undefined || nextPath === null ? "" : nextPath).trim()
+    }
+
+    function clearCustomEmblemImages() {
+        customEmblemIconPath = ""
+        customEmblemBannerPath = ""
     }
 
     function setFaction(nextId) {
@@ -86,6 +106,7 @@ QtObject {
     property int hudBarHeight: 38
 
     readonly property var surfaceThemes: [
+        { id: "MARATHON", label: "MARATHON", desc: "Graphic Realism Graphite (#101216 / #171A20)" },
         { id: "TACTICAL", label: "TACTICAL", desc: "Baseline Marathon Void (#080B0A / #141C18)" },
         { id: "DEEP_VOID", label: "DEEP VOID", desc: "Ultra-dark stealth contrast (#040605 / #0D1210)" },
         { id: "STEALTH_SLATE", label: "STEALTH SLATE", desc: "Cool dark tactical slate (#0B0E11 / #161B21)" }
@@ -108,7 +129,7 @@ QtObject {
 
     function setSurfaceTheme(nextTheme) {
         var upper = (nextTheme || "TACTICAL").toUpperCase()
-        if (upper === "TACTICAL" || upper === "DEEP_VOID" || upper === "STEALTH_SLATE") {
+        if (upper === "MARATHON" || upper === "TACTICAL" || upper === "DEEP_VOID" || upper === "STEALTH_SLATE") {
             surfaceTheme = upper
         }
     }
@@ -163,18 +184,23 @@ QtObject {
     }
 
     // Core MARATHON Tactical palette (docs/DESIGN_SYSTEM.md baseline + corporate faction accents + Settings Hub overrides)
-    readonly property color background: surfaceTheme === "DEEP_VOID" ? "#040605"
-        : (surfaceTheme === "STEALTH_SLATE" ? "#0B0E11" : "#080B0A")
+    readonly property color background: surfaceTheme === "MARATHON" ? "#101216"
+        : (surfaceTheme === "DEEP_VOID" ? "#040605"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#0B0E11" : "#080B0A"))
     readonly property color voidBg: background
-    readonly property color surface: surfaceTheme === "DEEP_VOID" ? "#0D1210"
-        : (surfaceTheme === "STEALTH_SLATE" ? "#161B21" : "#141C18")
-    readonly property color surfaceZebra: surfaceTheme === "DEEP_VOID" ? "#080C0A"
-        : (surfaceTheme === "STEALTH_SLATE" ? "#11161C" : "#0F1512")
-    readonly property color surfaceElevated: surfaceTheme === "DEEP_VOID" ? "#141C18"
-        : (surfaceTheme === "STEALTH_SLATE" ? "#1E262E" : "#1A241F")
-    readonly property color surfacePressed: surfaceTheme === "DEEP_VOID" ? "#070A09"
-        : (surfaceTheme === "STEALTH_SLATE" ? "#0F1318" : "#0E1411")
-    readonly property color surfaceOverlay: "#E6080B0A"
+    readonly property color surface: surfaceTheme === "MARATHON" ? "#171A20"
+        : (surfaceTheme === "DEEP_VOID" ? "#0D1210"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#161B21" : "#141C18"))
+    readonly property color surfaceZebra: surfaceTheme === "MARATHON" ? "#13161B"
+        : (surfaceTheme === "DEEP_VOID" ? "#080C0A"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#11161C" : "#0F1512"))
+    readonly property color surfaceElevated: surfaceTheme === "MARATHON" ? "#20242C"
+        : (surfaceTheme === "DEEP_VOID" ? "#141C18"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#1E262E" : "#1A241F"))
+    readonly property color surfacePressed: surfaceTheme === "MARATHON" ? "#0C0E11"
+        : (surfaceTheme === "DEEP_VOID" ? "#070A09"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#0F1318" : "#0E1411"))
+    readonly property color surfaceOverlay: surfaceTheme === "MARATHON" ? "#E6101216" : "#E6080B0A"
     readonly property color keycapBg: "#24302A"
     readonly property color rankBronze: "#9E7356"
     readonly property color rankBronzeDark: "#241913"
@@ -204,19 +230,25 @@ QtObject {
     readonly property color muted: "#99A89C"
     readonly property color textDisabled: "#67756A"
 
-    readonly property color border: surfaceTheme === "STEALTH_SLATE" ? "#2B3A4A"
+    readonly property color border: surfaceTheme === "MARATHON" ? "#2E343F"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#2B3A4A"
         : (factionId === "CYBERACME" ? "#1A4A52"
         : (factionId === "TRAXUS" ? "#523414"
-        : (factionId === "SEKIGUCHI" ? "#1C4D30" : "#354D24")))
-    readonly property color borderSubtle: surfaceTheme === "STEALTH_SLATE" ? "#1D2630"
+        : (factionId === "SEKIGUCHI" ? "#1C4D30" : "#354D24"))))
+    readonly property color borderSubtle: surfaceTheme === "MARATHON" ? "#222730"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#1D2630"
         : (factionId === "CYBERACME" ? "#122E33"
         : (factionId === "TRAXUS" ? "#33200D"
-        : (factionId === "SEKIGUCHI" ? "#13301F" : "#223118")))
-    readonly property color borderStrong: surfaceTheme === "STEALTH_SLATE" ? "#41566C"
+        : (factionId === "SEKIGUCHI" ? "#13301F" : "#223118"))))
+    readonly property color borderStrong: surfaceTheme === "MARATHON" ? "#464F5E"
+        : (surfaceTheme === "STEALTH_SLATE" ? "#41566C"
         : (factionId === "CYBERACME" ? "#28727D"
         : (factionId === "TRAXUS" ? "#7D4F1E"
-        : (factionId === "SEKIGUCHI" ? "#2B7549" : "#4E7036")))
+        : (factionId === "SEKIGUCHI" ? "#2B7549" : "#4E7036"))))
 
+    readonly property color concreteSurface: "#C6CCD4"
+    readonly property color concreteText: "#0E1014"
+    readonly property color tacticalBlue: "#1C88FF"
     readonly property color alert: "#FF4268"
     readonly property color alertSurface: "#2D1119"
     readonly property color alertSubtle: "#29FF4268"
@@ -233,10 +265,12 @@ QtObject {
 
     // Tactical geometry
     readonly property int borderWidth: borderThickness
-    readonly property int focusBorderWidth: 2
+    readonly property int focusBorderWidth: Math.max(2, borderWidth + 1)
     readonly property int radiusNone: cornerRadius
     readonly property int radiusSharp: Math.max(2, cornerRadius)
     readonly property int radiusSm: Math.max(4, cornerRadius)
+    readonly property int radiusPanel: Math.max(6, cornerRadius + 4)
+    readonly property int radiusPill: Math.max(10, cornerRadius + 10)
 
     // Layout dimensions
     readonly property int hudHeight: hudBarHeight
@@ -256,12 +290,14 @@ QtObject {
     readonly property int clipboardHeight: 540
     readonly property int captureWidth: 560
     readonly property int captureHeight: 460
-    readonly property int sysMonWidth: 780
-    readonly property int sysMonHeight: 600
+    readonly property int sysMonWidth: 920
+    readonly property int sysMonHeight: 680
     readonly property int calendarNotesWidth: 720
     readonly property int calendarNotesHeight: 520
     readonly property int cheatsheetWidth: 860
     readonly property int cheatsheetHeight: 580
+    readonly property int switcherWidth: 1060
+    readonly property int switcherHeight: 620
 
     function colorHex(c) {
         function h2(v) {
@@ -326,5 +362,15 @@ QtObject {
 
     function motionMs(ms, reducedMotion) {
         return reducedMotion ? durationInstant : Math.round(ms * motionMultiplier)
+    }
+
+    function _callZeroArg(target, methodName) {
+        if (target && typeof target[methodName] === "function") {
+            target[methodName]()
+        }
+    }
+
+    function dismissInputMethod() {
+        _callZeroArg(Qt.inputMethod, "hide")
     }
 }

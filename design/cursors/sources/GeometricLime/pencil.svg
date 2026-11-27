@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime pencil</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+</defs>
+<g filter="url(#shadow)"><path d="M48 208L62 166L172 56L200 84L90 194Z" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/><path d="M48 208L56 184L72 200Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round"/><path d="M164 64L192 92L212 72L184 44Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

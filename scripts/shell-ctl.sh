@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# MARATHON Tactical — isolated Quickshell lifecycle helper.
+# MARATHON Tactical — Quickshell instance lifecycle helper.
 # Starts / restarts / stops ONLY the MARATHON instance (tracked by pidfile and
-# verified against its own config path). Never uses `pkill quickshell`, so other
-# Quickshell profiles of the same user are untouched.
+# verified against its own config path). Never uses `pkill quickshell`.
 #
 # Usage: shell-ctl.sh start|restart|stop|status|log
 
@@ -11,7 +10,7 @@ set -euo pipefail
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}/marathon-tactical"
-SHELL_QML="${XDG_CONFIG_HOME}/marathon-tactical/shell/shell.qml"
+SHELL_QML="${XDG_CONFIG_HOME}/quickshell/shell.qml"
 PIDFILE="${RUNTIME_DIR}/quickshell.pid"
 LOG_DIR="${XDG_STATE_HOME}/marathon-tactical"
 LOG_FILE="${LOG_DIR}/quickshell.log"

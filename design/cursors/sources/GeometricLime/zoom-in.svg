@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime zoom-in</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+<mask id="lens-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect x="0" y="0" width="256" height="256" fill="white"/><rect x="74" y="74" width="68" height="68" rx="14" fill="black"/></mask>
+</defs>
+<g filter="url(#shadow)"><g mask="url(#lens-hole)"><rect x="52" y="52" width="112" height="112" rx="24" fill="#f4f5f2" stroke="#050505" stroke-width="3"/><path d="M148 164L164 148L216 200L200 216Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round"/></g><rect x="74" y="74" width="68" height="68" rx="14" fill="none" stroke="#050505" stroke-width="3"/><path d="M103 86H113V103H130V113H113V130H103V113H86V103H103Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

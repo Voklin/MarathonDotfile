@@ -16,6 +16,8 @@ PanelReveal {
     property bool settingsOpen: false
     property bool calendarOpen: false
     property bool forceVisible: false
+    property string activeSubmenu: ""
+    property string activeTrayItemId: ""
 
     readonly property var s: backend && backend.settings ? backend.settings : null
 
@@ -25,7 +27,8 @@ PanelReveal {
     signal sessionMenuRequested()
     signal settingsRequested()
     signal calendarRequested()
-    signal trayMenuRequested(string itemId, real x, real y)
+    signal submenuRequested(string kind, real anchorX, real anchorY, real anchorW, real anchorH)
+    signal trayMenuRequested(string itemId, real anchorX, real anchorY, real anchorW, real anchorH)
 
     readonly property bool isCompact: width < Tokens.hudCompactBreakpoint
     readonly property bool fullscreenHidden: !forceVisible && backend && backend.activeWindow && backend.activeWindow.fullscreen && backend.appearance && backend.appearance.hudAutoHideOnFullscreen
@@ -39,7 +42,7 @@ PanelReveal {
         anchors.fill: parent
         color: Tokens.surface
         border.width: Tokens.borderWidth
-        border.color: Tokens.border
+        border.color: Tokens.borderSubtle
 
         // Bottom tactical accent hairline
         Rectangle {
@@ -47,7 +50,7 @@ PanelReveal {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Tokens.borderWidth
-            color: Tokens.borderStrong
+            color: Tokens.border
         }
 
         // Left & right top corner registration ticks
@@ -55,15 +58,15 @@ PanelReveal {
             anchors.left: parent.left
             anchors.top: parent.top
             width: Tokens.spaceSm
-            height: 2
-            color: Tokens.signal
+            height: 1
+            color: Tokens.signalMuted
         }
         Rectangle {
             anchors.right: parent.right
             anchors.top: parent.top
             width: Tokens.spaceSm
-            height: 2
-            color: Tokens.signal
+            height: 1
+            color: Tokens.signalMuted
         }
 
         RowLayout {
@@ -75,6 +78,7 @@ PanelReveal {
             // Left launcher + Marathon Runner Emblem & Rank Seal ([● 84] [ ⊕ | III ])
             TacticalButton {
                 id: launcherBtn
+                objectName: "hudLauncherBtn"
                 text: root.isCompact ? "" : "RUN"
                 iconName: "grid"
                 active: root.launcherOpen
@@ -160,7 +164,8 @@ PanelReveal {
                 tray: root.backend ? root.backend.tray : null
                 keyboard: root.backend ? root.backend.keyboard : null
                 compact: root.isCompact
-                onMenuRequested: function(itemId, x, y) { root.trayMenuRequested(itemId, x, y) }
+                activeTrayItemId: root.activeTrayItemId
+                onMenuRequested: function(itemId, ax, ay, aw, ah) { root.trayMenuRequested(itemId, ax, ay, aw, ah) }
             }
 
             TelemetryCluster {
@@ -177,9 +182,11 @@ PanelReveal {
                 notificationsOpen: root.notificationsOpen
                 settingsOpen: root.settingsOpen
                 reducedMotion: root.reducedMotion
+                activeSubmenu: root.activeSubmenu
                 onControlCenterRequested: root.controlCenterRequested()
                 onNotificationsRequested: root.notificationsRequested()
                 onSettingsRequested: root.settingsRequested()
+                onSubmenuRequested: function(kind, ax, ay, aw, ah) { root.submenuRequested(kind, ax, ay, aw, ah) }
             }
 
             HudDivider {
@@ -189,6 +196,8 @@ PanelReveal {
             }
 
             ClockModule {
+                id: clockMod
+                objectName: "hudClockBtn"
                 Layout.preferredWidth: implicitWidth
                 Layout.minimumWidth: implicitWidth
                 appearance: root.backend.appearance
@@ -201,10 +210,11 @@ PanelReveal {
 
             TacticalButton {
                 id: powerBtn
+                objectName: "hudPowerBtn"
                 text: ""
                 iconName: "power"
                 active: root.sessionOpen
-                variant: root.sessionOpen ? "danger" : "ghost"
+                variant: root.sessionOpen ? "danger" : "default"
                 Layout.preferredWidth: 28
                 Layout.minimumWidth: 28
                 Layout.preferredHeight: Tokens.controlHeightSm

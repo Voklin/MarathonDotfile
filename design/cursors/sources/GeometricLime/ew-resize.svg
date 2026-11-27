@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime ew-resize</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+</defs>
+<g id="resize-horizontal" transform="translate(-511.5 -502)" filter="url(#shadow)"><g xmlns="http://www.w3.org/2000/svg" transform="translate(543 594)"><path d="M36 0H63L26 36 63 72H36L0 36Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round" /><path d="M63 0H87L50 36 87 72H63L26 36Z" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round" /></g><g xmlns="http://www.w3.org/2000/svg" transform="translate(736 594) scale(-1 1)"><path d="M36 0H63L26 36 63 72H36L0 36Z" fill="#c6ff24" stroke="#050505" stroke-width="3" stroke-linejoin="round" /><path d="M63 0H87L50 36 87 72H63L26 36Z" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round" /></g></g>
+</svg>

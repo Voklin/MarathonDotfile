@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../ui/tokens"
+import "../../ui/logic/DesktopParsing.js" as Parsing
 
 Variants {
     id: root
@@ -11,11 +12,13 @@ Variants {
 
     readonly property var settingsObj: (root.backend && root.backend.settings) ? root.backend.settings : null
     readonly property string wallId: settingsObj ? settingsObj.wallpaperId : "matrix"
+    readonly property string customWallUrl: (settingsObj && settingsObj.customWallpaperPath) ? Parsing.toFileUrl(settingsObj.customWallpaperPath) : ""
     readonly property bool matrixEnabled: settingsObj ? settingsObj.backdropMatrixEnabled : true
     readonly property real matrixOpacity: settingsObj ? settingsObj.backdropMatrixOpacity : 0.42
     readonly property real dimOpacity: settingsObj ? settingsObj.backdropDim : 0.0
-    readonly property bool hasWallpaperImage: wallId === "grid-4k" || wallId === "grid-1080" || wallId === "lock-4k"
-    readonly property bool hasContent: hasWallpaperImage || (matrixEnabled && wallId !== "solid") || dimOpacity > 0.001
+    readonly property bool hasWallpaperImage: wallId === "grid-4k" || wallId === "grid-1080" || wallId === "lock-4k" || (wallId === "custom" && customWallUrl !== "")
+    readonly property bool isExternal: wallId === "external"
+    readonly property bool hasContent: hasWallpaperImage || wallId === "custom" || (matrixEnabled && wallId !== "solid" && !isExternal) || dimOpacity > 0.001
 
     model: hasContent ? Quickshell.screens : []
 
@@ -34,25 +37,29 @@ Variants {
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         WlrLayershell.namespace: "marathon-backdrop"
-        color: Tokens.background
+        color: root.isExternal ? "transparent" : Tokens.background
 
         Image {
+            id: bgImage
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
             source: {
                 if (root.wallId === "grid-4k") return "../../design/wallpapers/marathon-grid-3840x2160.png"
                 if (root.wallId === "grid-1080") return "../../design/wallpapers/marathon-grid-1920x1080.png"
                 if (root.wallId === "lock-4k") return "../../design/wallpapers/marathon-lock-3840x2160.png"
+                if (root.wallId === "custom") return root.customWallUrl
                 return ""
             }
-            visible: root.hasWallpaperImage && source !== ""
+            visible: root.hasWallpaperImage && source !== "" && status !== Image.Error
         }
 
         Canvas {
             id: matrixCanvas
             anchors.fill: parent
-            visible: root.matrixEnabled && root.wallId !== "solid"
-            opacity: root.matrixOpacity
+            visible: root.matrixEnabled && root.wallId !== "solid" && !root.isExternal
+            opacity: root.matrixOpacity * 0.45
             Connections {
                 target: Tokens
                 function onFactionIdChanged() { matrixCanvas.requestPaint() }

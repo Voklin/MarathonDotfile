@@ -12,6 +12,7 @@ Item {
     property bool reducedMotion: false
 
     signal closeRequested()
+    signal dismissForCaptureRequested()
     signal openClipboardRequested()
 
     property bool annotateAfterCapture: false
@@ -92,8 +93,9 @@ Item {
                     implicitHeight: 44
                     reducedMotion: root.reducedMotion
                     onClicked: {
-                        if (root.utilities) root.utilities.captureRegion(root.annotateAfterCapture)
+                        root.dismissForCaptureRequested()
                         root.closeRequested()
+                        if (root.utilities) root.utilities.captureRegion(root.annotateAfterCapture)
                     }
                 }
 
@@ -105,8 +107,9 @@ Item {
                     implicitHeight: 44
                     reducedMotion: root.reducedMotion
                     onClicked: {
-                        if (root.utilities) root.utilities.captureWindow(root.annotateAfterCapture)
+                        root.dismissForCaptureRequested()
                         root.closeRequested()
+                        if (root.utilities) root.utilities.captureWindow(root.annotateAfterCapture)
                     }
                 }
 
@@ -118,8 +121,9 @@ Item {
                     implicitHeight: 44
                     reducedMotion: root.reducedMotion
                     onClicked: {
-                        if (root.utilities) root.utilities.captureFullscreen(root.annotateAfterCapture)
+                        root.dismissForCaptureRequested()
                         root.closeRequested()
+                        if (root.utilities) root.utilities.captureFullscreen(root.annotateAfterCapture)
                     }
                 }
 
@@ -127,10 +131,12 @@ Item {
                     Layout.fillWidth: true
                     text: "COLOR PICKER (HEX)"
                     iconName: "palette"
-                    enabledState: root.utilities && root.utilities.pickerAvailable
+                    enabledState: root.utilities && root.utilities.pickerAvailable && !root.utilities.captureBusy
                     implicitHeight: 44
                     reducedMotion: root.reducedMotion
                     onClicked: {
+                        root.dismissForCaptureRequested()
+                        root.closeRequested()
                         if (root.utilities) root.utilities.pickColor()
                     }
                 }
@@ -141,6 +147,7 @@ Item {
                 visible: root.utilities && root.utilities.lastPickedColor !== ""
                 Layout.fillWidth: true
                 height: 40
+                radius: Tokens.cornerRadius
                 color: Tokens.surfacePressed
                 border.width: Tokens.borderWidth
                 border.color: Tokens.borderStrong
@@ -152,8 +159,9 @@ Item {
                     spacing: Tokens.spaceSm
 
                     Rectangle {
-                        width: 24
-                        height: 24
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
+                        radius: Tokens.cornerRadius
                         color: (root.utilities && Tokens.isValidHexColor(root.utilities.lastPickedColor))
                             ? root.utilities.lastPickedColor
                             : Tokens.signal
@@ -184,6 +192,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                radius: Tokens.cornerRadius
                 color: Tokens.background
                 border.width: Tokens.borderWidth
                 border.color: Tokens.border

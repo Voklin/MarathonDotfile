@@ -13,6 +13,7 @@ QtObject {
         property int activeWorkspaceId: 1
         function switchWorkspace(id) {}
         function moveFocusedToWorkspace(id) {}
+        function cycleWorkspace(delta) {}
     }
 
     property var activeWindow: QtObject {
@@ -24,6 +25,12 @@ QtObject {
         property bool fullscreen: false
         property bool floating: false
         property string monitor: ""
+        property var windowList: []
+        function refreshWindows() {}
+        function focusWindow(address) {}
+        function toggleWindowFloating(address) {}
+        function closeWindow(address) {}
+        function resetSubmap() {}
         function toggleFloating() {}
         function toggleFullscreen() {}
         function closeActive() {}
@@ -62,10 +69,18 @@ QtObject {
         property bool wifiEnabled: false
         property string ipAddress: ""
         property var networks: []
+        property bool ethernetConnected: false
+        property string ethernetName: ""
+        property bool wifiConnected: false
+        property string wifiSsid: ""
+        property int wifiSignal: 0
+        property string wifiInterface: ""
+        property bool wifiBusy: false
         function openManager() {}
         function toggleWifi() {}
         function connectNetwork(ssid) {}
         function disconnect() {}
+        function disconnectWifi() {}
     }
 
     property var bluetooth: QtObject {
@@ -84,14 +99,20 @@ QtObject {
         property bool available: false
         property bool loading: false
         property string errorMessage: ""
+        property bool powerProfilesAvailable: false
         property int percentage: 0
         property bool charging: false
         property bool pluggedIn: false
         property string stateLabel: "UNAVAILABLE"
         property string timeRemaining: ""
         property string powerProfile: "balanced"
+        property bool chargeModesAvailable: false
+        property bool chargeModeBusy: false
+        property string chargeMode: ""
+        property var chargeModes: []
         function cyclePowerProfile() {}
         function setPowerProfile(profile) {}
+        function setChargeMode(mode) {}
     }
 
     property var brightness: QtObject {
@@ -145,11 +166,13 @@ QtObject {
         property string query: ""
         property var entries: []
         property var recentIds: []
+        property var pinnedIds: []
         property var safeCommands: []
         property string lastActionNote: ""
         function setQuery(q) {}
         function filteredEntries() { return [] }
         function launchEntry(id) {}
+        function togglePin(id) {}
         function runSafeCommand(id) {}
     }
 
@@ -167,11 +190,9 @@ QtObject {
         property string faction: "RUNNER"
         property string emblem: "U73_CRUCIFORM"
         property string runnerName: "RUNNER"
-        property string runnerTitle: "OPERATOR"
         function setFaction(nextFaction) {}
         function setEmblem(nextEmblem) {}
         function setRunnerName(nextName) {}
-        function setRunnerTitle(nextTitle) {}
         function toggleReducedMotion() {}
         function toggleHudAutoHide() {}
     }
@@ -202,10 +223,17 @@ QtObject {
         property bool use24HourClock: true
         property string surfaceTheme: "TACTICAL"
         property string customAccentHex: ""
+        property string customEmblemIconPath: ""
+        property string customEmblemBannerPath: ""
+        property bool emblemPickerBusy: false
         property int cornerRadius: 0
         property int borderThickness: 1
         property real motionMultiplier: 1.0
         property string wallpaperId: "matrix"
+        property string customWallpaperPath: ""
+        property var wallpaperFiles: []
+        property var wallpaperDirs: []
+        property bool wallpaperPickerBusy: false
         property bool backdropMatrixEnabled: true
         property real backdropMatrixOpacity: 0.42
         property real backdropDim: 0.0
@@ -222,6 +250,7 @@ QtObject {
         property bool osdEnabled: true
         property int osdDurationMs: 1600
         property bool lockShowHostSpecimen: true
+        property string lockBackdropMode: "tactical"
         property int idleLockMinutes: 10
         property int idleDpmsMinutes: 15
         property bool confirmPowerActions: true
@@ -242,7 +271,7 @@ QtObject {
         property string hyprAnimStyle: "tactical"
         property var displayConfigs: []
         property bool xwaylandForceZeroScaling: true
-        property string kbLayout: "us"
+        property string kbLayout: "us,ru"
         property string kbVariant: ""
         property string kbOptions: "grp:alt_shift_toggle"
         property int repeatRate: 35
@@ -250,6 +279,7 @@ QtObject {
         property real pointerSensitivity: 0.0
         property string accelProfile: "flat"
         property int followMouse: 1
+        property int cursorSize: 32
         property bool touchpadNaturalScroll: false
         property bool touchpadDisableWhileTyping: true
         property bool touchpadTapToClick: true
@@ -262,7 +292,9 @@ QtObject {
         property string defaultImageViewer: "imv"
         property string defaultPdfViewer: "zathura"
         property string defaultSystemMonitor: "btop"
-        property bool bareSuperLauncher: false
+        property bool bareSuperLauncher: true
+        property bool reducedMotion: false
+        property bool hudAutoHideOnFullscreen: true
         property var keybindCatalog: []
         property var customKeybinds: []
         property var builtinRules: []
@@ -279,6 +311,15 @@ QtObject {
         function setSection(sectionId) {}
         function setSearchQuery(q) {}
         function setSetting(key, value) {}
+        function refreshWallpapers() {}
+        function selectWallpaperFile(path) {}
+        function browseWallpaperFile() {}
+        function selectEmblemIconFile(path) {}
+        function selectEmblemBannerFile(path) {}
+        function browseEmblemIconFile() {}
+        function browseEmblemBannerFile() {}
+        function clearEmblemCustomIcon() {}
+        function clearEmblemCustomBanner() {}
         function updateDisplayConfig(name, patch) {}
         function addCustomKeybind(mods, key, dispatcher, arg) {}
         function toggleCustomKeybind(id) {}
@@ -330,6 +371,7 @@ QtObject {
         property bool loading: false
         property string errorMessage: ""
         property var items: []
+        function menuHandle(id) { return null }
         function activate(id) {}
         function secondaryActivate(id) {}
         function scroll(id, delta) {}

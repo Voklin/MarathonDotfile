@@ -28,22 +28,24 @@ Row {
             required property var modelData
             readonly property bool hovered: wsMouse.containsMouse
 
-            width: wsCell.modelData.active ? 34 : 28
+            width: wsCell.modelData.active ? 38 : 30
             height: Tokens.controlHeightSm
+            radius: Tokens.radiusPill
+            clip: radius > 0
             color: {
                 if (wsCell.modelData.active) return Tokens.signal
                 if (wsCell.modelData.urgent) return Tokens.alertSurface
                 if (wsCell.hovered) return Tokens.surfaceElevated
                 if (wsCell.modelData.occupied) return Tokens.surface
-                return Tokens.surfacePressed
+                return "transparent"
             }
             border.width: activeFocus ? Tokens.focusBorderWidth : Tokens.borderWidth
             border.color: {
                 if (activeFocus) return Tokens.signal
                 if (wsCell.modelData.urgent) return Tokens.alert
                 if (wsCell.modelData.active) return Tokens.signal
-                if (wsCell.modelData.occupied) return Tokens.borderStrong
-                return Tokens.borderSubtle
+                if (wsCell.modelData.occupied) return Tokens.border
+                return wsCell.hovered ? Tokens.border : Tokens.borderSubtle
             }
             activeFocusOnTab: true
 
@@ -74,45 +76,17 @@ Row {
                 font.bold: wsCell.modelData.active || wsCell.modelData.urgent
             }
 
-            // Active workspace Marathon brutalist corner notch & registration dot
-            Rectangle {
-                visible: wsCell.modelData.active
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.margins: 2
-                width: 3
-                height: 3
-                color: Tokens.textOnSignal
-            }
-
-            Canvas {
-                visible: wsCell.modelData.active
-                anchors.bottom: parent.bottom
-                anchors.right: parent.right
-                width: 6
-                height: 6
-                onPaint: {
-                    var ctx = getContext("2d")
-                    ctx.reset()
-                    ctx.fillStyle = Tokens.textOnSignal.toString()
-                    ctx.beginPath()
-                    ctx.moveTo(width, 0)
-                    ctx.lineTo(width, height)
-                    ctx.lineTo(0, height)
-                    ctx.closePath()
-                    ctx.fill()
-                }
-            }
-
-            // Bottom occupancy indicator strip for non-active occupied workspaces
+            // Bottom occupancy indicator strip for non-active occupied workspaces (inset inside pill radius)
             Rectangle {
                 visible: !wsCell.modelData.active && (wsCell.modelData.occupied || wsCell.modelData.urgent)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: 3
-                anchors.rightMargin: 3
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                anchors.bottomMargin: 2
                 height: 2
+                radius: 1
                 color: wsCell.modelData.urgent ? Tokens.alert : Tokens.signalMuted
             }
 
@@ -123,8 +97,22 @@ Row {
                 id: wsMouse
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.workspaces.switchWorkspace(wsCell.modelData.id)
+                onClicked: function(mouse) {
+                    if (mouse.button === Qt.RightButton) {
+                        root.workspaces.moveFocusedToWorkspace(wsCell.modelData.id)
+                    } else {
+                        root.workspaces.switchWorkspace(wsCell.modelData.id)
+                    }
+                }
+                onWheel: function(wheel) {
+                    if (wheel.angleDelta.y === 0) return
+                    if (root.workspaces && root.workspaces.cycleWorkspace) {
+                        root.workspaces.cycleWorkspace(wheel.angleDelta.y > 0 ? -1 : 1)
+                    }
+                    wheel.accepted = true
+                }
             }
         }
     }

@@ -39,8 +39,8 @@ Rectangle {
                     spacing: Tokens.spaceSm
 
                     Rectangle {
-                        width: Tokens.spaceXs
-                        height: Tokens.spaceLg
+                        Layout.preferredWidth: Tokens.spaceXs
+                        Layout.preferredHeight: Tokens.spaceLg
                         color: Tokens.signal
                     }
 
@@ -52,7 +52,7 @@ Rectangle {
                         font.bold: true
                     }
 
-                    Rectangle { width: Tokens.borderWidth; height: Tokens.spaceLg; color: Tokens.border }
+                    Rectangle { Layout.preferredWidth: Tokens.borderWidth; Layout.preferredHeight: Tokens.spaceLg; color: Tokens.border }
 
                     Row {
                         spacing: Tokens.spaceXs
@@ -85,7 +85,7 @@ Rectangle {
                         }
                     }
 
-                    Rectangle { width: Tokens.borderWidth; height: Tokens.spaceLg; color: Tokens.border }
+                    Rectangle { Layout.preferredWidth: Tokens.borderWidth; Layout.preferredHeight: Tokens.spaceLg; color: Tokens.border }
 
                     Text {
                         Layout.fillWidth: true
@@ -127,7 +127,7 @@ Rectangle {
                         font.pixelSize: Tokens.fontLabel
                     }
 
-                    Rectangle { width: Tokens.borderWidth; height: Tokens.spaceLg; color: Tokens.border }
+                    Rectangle { Layout.preferredWidth: Tokens.borderWidth; Layout.preferredHeight: Tokens.spaceLg; color: Tokens.border }
 
                     Text {
                         text: root.backend.appearance.clockText + " | " + root.backend.appearance.dateText
@@ -222,8 +222,9 @@ Rectangle {
                                 elide: Text.ElideRight
                             }
                             Rectangle {
-                                width: statusLbl.implicitWidth + Tokens.spaceSm
-                                height: Tokens.spaceLg + Tokens.spaceXs
+                                Layout.preferredWidth: statusLbl.implicitWidth + Tokens.spaceSm
+                                Layout.preferredHeight: Tokens.spaceLg + Tokens.spaceXs
+                                radius: Tokens.cornerRadius
                                 color: cardDel.modelData.contract.errorMessage !== ""
                                     ? Tokens.alert
                                     : (cardDel.modelData.contract.loading ? Tokens.warning : (cardDel.modelData.contract.available ? Tokens.signalSubtle : Tokens.surfacePressed))

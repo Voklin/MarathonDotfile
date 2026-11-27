@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared path guards, dependency installer, and session helper for the isolated profile.
+# Shared path guards, dual-directory backup validation, and dependency installer.
 set -euo pipefail
 
 profile_paths() {
@@ -11,52 +11,93 @@ profile_paths() {
     }
     XDG_CONFIG_HOME="${XDG_CONFIG_HOME%/}"
     [[ -n "$XDG_CONFIG_HOME" && "$HOME" != / ]] || return 1
-    TARGET_DIR="$XDG_CONFIG_HOME/marathon-tactical"
+    HYPR_DIR="$XDG_CONFIG_HOME/hypr"
+    QUICKSHELL_DIR="$XDG_CONFIG_HOME/quickshell"
+    TARGET_DIR="$QUICKSHELL_DIR"
     BACKUP_ROOT="$XDG_CONFIG_HOME/marathon-tactical-backups"
+    APP_BACKUP_ROOT="$XDG_CONFIG_HOME/marathon-tactical-app-backups"
     BIN_DIR="$HOME/.local/bin"
-    LAUNCHER_BIN="$BIN_DIR/marathon-tactical-session"
+    LEGACY_LAUNCHER_BIN="$BIN_DIR/marathon-tactical-session"
     local path
-    for path in "$TARGET_DIR" "$BACKUP_ROOT" "$LAUNCHER_BIN"; do
+    for path in "$HYPR_DIR" "$QUICKSHELL_DIR" "$BACKUP_ROOT" "$APP_BACKUP_ROOT"; do
         [[ ! -L "$path" && "$(readlink -m -- "$path")" == "$path" ]] || {
             printf 'ERROR: Refusing symlinked or non-normalized destination: %s\n' "$path" >&2
             return 1
         }
     done
-    [[ ! -e "$TARGET_DIR" || -d "$TARGET_DIR" ]] || {
-        echo 'ERROR: Profile destination is not a directory.' >&2
+    [[ ! -e "$HYPR_DIR" || -d "$HYPR_DIR" ]] || {
+        echo 'ERROR: Hyprland config destination is not a directory.' >&2
         return 1
     }
-    [[ ! -e "$LAUNCHER_BIN" || -f "$LAUNCHER_BIN" ]] || {
-        echo 'ERROR: Session helper destination is not a regular file.' >&2
+    [[ ! -e "$QUICKSHELL_DIR" || -d "$QUICKSHELL_DIR" ]] || {
+        echo 'ERROR: Quickshell config destination is not a directory.' >&2
         return 1
     }
 }
 
-write_session_helper() {
-    local output="$1"
-    [[ ! -L "$output" ]] || {
-        echo 'ERROR: Refusing symlinked session helper.' >&2
-        return 1
-    }
-    {
-        printf '#!/usr/bin/env bash\nset -euo pipefail\n'
-        printf 'exec Hyprland --config %q "$@"\n' "$TARGET_DIR/hypr/hyprland.lua"
-    } > "$output"
-    chmod 0755 "$output"
+write_backup_manifest() {
+    local dir="$1"
+    local had_hypr="$2"
+    local had_quickshell="$3"
+    cat > "$dir/manifest.txt" <<EOF
+FORMAT=standard-dotfiles-v1
+HAD_HYPR=${had_hypr}
+HAD_QUICKSHELL=${had_quickshell}
+EOF
+    : > "$dir/.ready"
+}
+
+read_backup_manifest() {
+    local dir="$1"
+    [[ -d "$dir" && ! -L "$dir" ]] || return 1
+    [[ -f "$dir/.ready" && ! -L "$dir/.ready" ]] || return 1
+    [[ -f "$dir/manifest.txt" && ! -L "$dir/manifest.txt" ]] || return 1
+
+    local format='' had_hypr='' had_qs='' key='' val=''
+    while IFS='=' read -r key val; do
+        [[ -n "$key" ]] || continue
+        case "$key" in
+            FORMAT) format="$val" ;;
+            HAD_HYPR) had_hypr="$val" ;;
+            HAD_QUICKSHELL) had_qs="$val" ;;
+            *) return 1 ;;
+        esac
+    done < "$dir/manifest.txt"
+
+    [[ "$format" == "standard-dotfiles-v1" ]] || return 1
+    [[ "$had_hypr" == "0" || "$had_hypr" == "1" ]] || return 1
+    [[ "$had_qs" == "0" || "$had_qs" == "1" ]] || return 1
+    [[ "$had_hypr" == "1" || "$had_qs" == "1" ]] || return 1
+    if [[ "$had_hypr" == "1" ]]; then
+        [[ -d "$dir/hypr" && ! -L "$dir/hypr" ]] || return 1
+    fi
+    if [[ "$had_qs" == "1" ]]; then
+        [[ -d "$dir/quickshell" && ! -L "$dir/quickshell" ]] || return 1
+    fi
+    printf '%s %s\n' "$had_hypr" "$had_qs"
 }
 
 latest_profile_backup() {
     local candidate latest=''
     [[ -d "$BACKUP_ROOT" ]] || return 1
     for candidate in "$BACKUP_ROOT"/*; do
-        [[ -d "$candidate" && ! -L "$candidate" ]] || continue
-        [[ ( -f "$candidate/hypr/hyprland.lua" || -f "$candidate/hypr/hyprland.conf" ) && -f "$candidate/shell/shell.qml" ]] || continue
+        read_backup_manifest "$candidate" >/dev/null 2>&1 || continue
         if [[ -z "$latest" || "$candidate" -nt "$latest" ]]; then
             latest="$candidate"
         fi
     done
     [[ -n "$latest" ]] || return 1
     printf '%s\n' "$latest"
+}
+
+has_pending_app_backup() {
+    local candidate
+    [[ -d "$APP_BACKUP_ROOT" ]] || return 1
+    for candidate in "$APP_BACKUP_ROOT"/*; do
+        [[ -d "$candidate" && ! -L "$candidate" && -f "$candidate/.ready" && ! -e "$candidate/.restored" ]] || continue
+        return 0
+    done
+    return 1
 }
 
 read_package_manifest() {

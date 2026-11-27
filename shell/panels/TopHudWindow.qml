@@ -15,6 +15,13 @@ Variants {
     property bool sessionOpen: false
     property bool settingsOpen: false
     property bool calendarOpen: false
+    property string activeSubmenu: ""
+    property string activeTrayItemId: ""
+    property string activeMonitorKey: ""
+    property real activeAnchorX: 0
+    property real activeAnchorY: 0
+    property real activeAnchorW: 1
+    property real activeAnchorH: 1
 
     readonly property var settingsObj: (root.backend && root.backend.settings) ? root.backend.settings : null
     readonly property string hudPos: settingsObj ? settingsObj.hudPosition : "top"
@@ -26,13 +33,18 @@ Variants {
     signal sessionMenuRequested()
     signal settingsRequested()
     signal calendarRequested()
+    signal submenuRequested(string kind, string monitorKey, real ax, real ay, real aw, real ah)
+    signal trayMenuRequested(string itemId, string monitorKey, real ax, real ay, real aw, real ah)
+    signal closeSubmenuRequested()
 
     model: Quickshell.screens
 
     PanelWindow {
         id: hudWin
         required property var modelData
+        readonly property string monitorKey: (hudWin.modelData && hudWin.modelData.name) ? String(hudWin.modelData.name) : "default"
         readonly property bool showOnScreen: root.allMonitors || (Quickshell.screens.length === 0) || (modelData === Quickshell.screens[0])
+        readonly property bool hasActivePopover: hudWin.showOnScreen && root.activeSubmenu !== "" && (root.activeMonitorKey === "" || root.activeMonitorKey === hudWin.monitorKey)
 
         screen: modelData
         visible: showOnScreen && hudBar.shown
@@ -61,6 +73,8 @@ Variants {
             sessionOpen: root.sessionOpen
             settingsOpen: root.settingsOpen
             calendarOpen: root.calendarOpen
+            activeSubmenu: hudWin.hasActivePopover ? root.activeSubmenu : ""
+            activeTrayItemId: hudWin.hasActivePopover ? root.activeTrayItemId : ""
 
             onLauncherRequested: root.launcherRequested()
             onControlCenterRequested: root.controlCenterRequested()
@@ -68,9 +82,26 @@ Variants {
             onSessionMenuRequested: root.sessionMenuRequested()
             onSettingsRequested: root.settingsRequested()
             onCalendarRequested: root.calendarRequested()
-            onTrayMenuRequested: function(itemId, x, y) {
-                if (root.backend && root.backend.tray) root.backend.tray.openMenu(itemId, hudWin, x, y)
+            onSubmenuRequested: function(kind, ax, ay, aw, ah) {
+                root.submenuRequested(kind, hudWin.monitorKey, ax, ay, aw, ah)
             }
+            onTrayMenuRequested: function(itemId, ax, ay, aw, ah) {
+                root.trayMenuRequested(itemId, hudWin.monitorKey, ax, ay, aw, ah)
+            }
+        }
+
+        HudPopoverWindow {
+            backend: root.backend
+            parentScreen: hudWin.modelData
+            open: hudWin.hasActivePopover
+            submenuKind: hudWin.hasActivePopover ? root.activeSubmenu : ""
+            trayItemId: hudWin.hasActivePopover ? root.activeTrayItemId : ""
+            anchorX: root.activeAnchorX
+            anchorY: root.activeAnchorY
+            anchorW: root.activeAnchorW
+            anchorH: root.activeAnchorH
+            hudPosition: root.hudPos
+            onCloseRequested: root.closeSubmenuRequested()
         }
     }
 }

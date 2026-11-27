@@ -82,7 +82,12 @@ Item {
             if (utilities && scratchEdit.text !== utilities.scratchpadText) {
                 scratchEdit.text = utilities.scratchpadText
             }
+            calCard.focus = true
             calCard.forceActiveFocus()
+        } else {
+            scratchEdit.focus = false
+            calCard.focus = false
+            Tokens.dismissInputMethod()
         }
     }
 
@@ -374,6 +379,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        radius: Tokens.cornerRadius
                         color: Tokens.background
                         border.width: scratchEdit.activeFocus ? Tokens.focusBorderWidth : Tokens.borderWidth
                         border.color: scratchEdit.activeFocus ? Tokens.signal : Tokens.border

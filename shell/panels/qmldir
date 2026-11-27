@@ -1,5 +1,7 @@
 module shell.panels
 TopHudWindow 1.0 TopHudWindow.qml
+HudPopoverWindow 1.0 HudPopoverWindow.qml
 SessionMenuWindow 1.0 SessionMenuWindow.qml
+TaskSwitcherWindow 1.0 TaskSwitcherWindow.qml
 BackdropWindow 1.0 BackdropWindow.qml
 

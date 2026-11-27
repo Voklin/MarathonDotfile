@@ -3,9 +3,35 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import "../../ui/logic/DesktopParsing.js" as Parsing
+import "../../ui/logic/HyprLua.js" as HyprLua
 
 QtObject {
     id: root
+
+    readonly property string _hyprConfigDir: {
+        var xdg = Quickshell.env("XDG_CONFIG_HOME")
+        if (xdg && String(xdg) !== "") return String(xdg).replace(/\/+$/, "") + "/hypr"
+        var home = Quickshell.env("HOME")
+        return ((home && String(home) !== "" ? String(home) : "/tmp") + "/.config/hypr")
+    }
+    property bool _luaLatched: false
+    property bool _luaConfigExists: false
+    readonly property bool _useLua: Hyprland.usingLua || _luaLatched || _luaConfigExists
+
+    property Process _luaProbe: Process {
+        command: ["test", "-f", root._hyprConfigDir + "/hyprland.lua"]
+        running: true
+        onExited: function(code, _status) {
+            if (code === 0) root._luaConfigExists = true
+        }
+    }
+
+    property Connections _hyprLuaConn: Connections {
+        target: Hyprland
+        function onUsingLuaChanged() {
+            if (Hyprland.usingLua) root._luaLatched = true
+        }
+    }
 
     property bool available: true
     property bool loading: false
@@ -18,13 +44,18 @@ QtObject {
     property string statusMessage: "SESSION ACTIVE // HYPRLOCK PAM READY"
     property string authError: ""
     property string hyprlockConfigPath: ""
+    property string _fallbackHyprlockConfigPath: ""
+    property string _resolvedHyprlockConfigPath: ""
     property bool _hyprlockConfigValid: false
+    property bool _probingFallback: false
     property string _suspendReply: ""
 
     signal simulatedActionExecuted(string action)
 
     onHyprlockConfigPathChanged: {
         _hyprlockConfigValid = false
+        _resolvedHyprlockConfigPath = ""
+        _probingFallback = false
         if (hyprlockConfigPath !== "") {
             lockConfigProbe.command = ["test", "-f", hyprlockConfigPath]
             lockConfigProbe.running = true
@@ -34,7 +65,16 @@ QtObject {
     property Process lockConfigProbe: Process {
         running: false
         onExited: function(code, _status) {
-            root._hyprlockConfigValid = (code === 0)
+            if (code === 0) {
+                root._resolvedHyprlockConfigPath = root._probingFallback ? root._fallbackHyprlockConfigPath : root.hyprlockConfigPath
+                root._hyprlockConfigValid = true
+            } else if (!root._probingFallback && root._fallbackHyprlockConfigPath !== "" && root._fallbackHyprlockConfigPath !== root.hyprlockConfigPath) {
+                root._probingFallback = true
+                root.lockConfigProbe.command = ["test", "-f", root._fallbackHyprlockConfigPath]
+                root.lockConfigProbe.running = true
+            } else {
+                root._hyprlockConfigValid = false
+            }
         }
     }
 
@@ -112,7 +152,7 @@ QtObject {
             execProc.command = ["systemctl", "poweroff"]
             execProc.running = true
         } else if (action === "logout") {
-            Hyprland.dispatch("exit")
+            Hyprland.dispatch(HyprLua.dispatchExpr(root._useLua, "exit", ""))
         }
         simulatedActionExecuted(action)
     }
@@ -127,8 +167,8 @@ QtObject {
         pendingAction = ""
         authError = ""
         if (execProc.running) return
-        if (_hyprlockConfigValid && hyprlockConfigPath !== "") {
-            execProc.command = ["hyprlock", "--config", hyprlockConfigPath]
+        if (_hyprlockConfigValid && _resolvedHyprlockConfigPath !== "") {
+            execProc.command = ["hyprlock", "--config", _resolvedHyprlockConfigPath]
         } else {
             execProc.command = ["hyprlock"]
         }

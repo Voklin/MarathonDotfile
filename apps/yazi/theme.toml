@@ -1,4 +1,4 @@
-# MARATHON Tactical — Yazi Baseline Theme (synced via ~/.config/marathon-tactical/apps/generated/yazi-colors.toml)
+# MARATHON Tactical — Yazi Baseline Theme (synced via ~/.config/quickshell/apps/generated/yazi-colors.toml)
 [mgr]
 cwd = { fg = "#C9FF16", bold = true }
 hovered = { fg = "#080B0A", bg = "#C9FF16", bold = true }

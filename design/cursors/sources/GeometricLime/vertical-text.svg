@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">GeometricLime vertical-text</title><defs>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="6" stdDeviation="1" flood-color="#000" flood-opacity=".65"/></filter>
+</defs>
+<g filter="url(#shadow)"><g transform="rotate(90 128 128) translate(0 -505)"><path xmlns="http://www.w3.org/2000/svg" d="M92 550H164V567H138V699H164V716H92V699H118V567H92Z" fill="#f4f5f2" stroke="#050505" stroke-width="3" stroke-linejoin="round" /></g></g>
+</svg>

@@ -13,4 +13,4 @@ mouse-hide-while-typing = true
 scrollback-limit = 25000
 
 # Live Faction / Accent Palette synced by MARATHON Settings Hub
-config-file = ?~/.config/marathon-tactical/apps/generated/ghostty-colors
+config-file = ?~/.config/quickshell/apps/generated/ghostty-colors

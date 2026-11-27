@@ -9,21 +9,24 @@ QtObject {
     property string errorMessage: available ? "" : "DESKTOP ENTRIES UNAVAILABLE"
     property string query: ""
     property var recentIds: []
-    // A11: MRU ids persist across restarts (bounded to 6, ids only).
+    property var pinnedIds: []
+    // A11: MRU + pinned app ids persist across restarts (ids only).
     property StateStore _store: StateStore {
         fileName: "launcher.json"
         onLoaded: {
             var saved = get("recentIds", [])
             if (Array.isArray(saved)) root.recentIds = saved.filter(function(s) { return typeof s === "string" && s.length < 256 }).slice(0, 6)
+            var savedPins = get("pinnedIds", [])
+            if (Array.isArray(savedPins)) root.pinnedIds = savedPins.filter(function(s) { return typeof s === "string" && s.length < 256 }).slice(0, 12)
         }
     }
     property string lastActionNote: ""
 
     readonly property var safeCommands: [
         { id: "open-settings", title: "CMD // SETTINGS HUB", detail: "Open MARATHON Tactical Settings Hub (Super+,)" },
-        { id: "open-clipboard", title: "CMD // CLIPBOARD VAULT", detail: "Open cliphist history & pin manager (Super+Shift+V)" },
+        { id: "open-clipboard", title: "CMD // CLIPBOARD VAULT", detail: "Open cliphist history & pin manager (Super+V)" },
         { id: "open-capture", title: "CMD // CAPTURE & PICKER", detail: "Region/Window grim capture, Satty & hyprpicker (Print)" },
-        { id: "open-sysmon", title: "CMD // SYSTEM MONITOR", detail: "CPU/RAM/Disk telemetry, processes & PipeWire mixer (Super+M)" },
+        { id: "open-sysmon", title: "CMD // TASK MANAGER (SYSMON)", detail: "Processes, CPU/RAM graphs, kill/pause & audio mixer (Ctrl+Shift+Esc / Super+M)" },
         { id: "open-calendar", title: "CMD // CALENDAR & FOCUS", detail: "Calendar, Pomodoro timer & persistent scratchpad (Super+A)" },
         { id: "open-cheatsheet", title: "CMD // KEYBINDS BRIEFING", detail: "Interactive hotkey cheatsheet & quick actions (Super+/)" },
         { id: "toggle-nightlight", title: "CMD // NIGHT LIGHT", detail: "Toggle hyprsunset blue-light temperature filter (Super+Shift+N)" },
@@ -46,6 +49,14 @@ QtObject {
             var cmdList = a.command || []
             var tag = String(a.name || "APP").replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase()
             if (tag === "") tag = "APP"
+            var rawIcon = String(a.icon || "").trim()
+            var iconSrc = rawIcon !== "" ? String(Quickshell.iconPath(rawIcon, true) || "") : ""
+            if (iconSrc === "" && a.id) {
+                var idIcon = String(a.id).trim()
+                if (idIcon !== "" && idIcon !== rawIcon) {
+                    iconSrc = String(Quickshell.iconPath(idIcon, true) || "")
+                }
+            }
             out.push({
                 id: String(a.id || a.name),
                 name: String(a.name || a.id),
@@ -53,6 +64,7 @@ QtObject {
                 execDisplay: Array.isArray(cmdList) ? cmdList.join(" ") : "",
                 category: catLabel,
                 iconTag: tag,
+                iconSource: iconSrc,
                 _entry: a
             })
         }
@@ -82,6 +94,11 @@ QtObject {
         }
         if (q === "") {
             list.sort(function(a, b) {
+                var pa = pinnedIds.indexOf(a.id)
+                var pb = pinnedIds.indexOf(b.id)
+                if (pa !== -1 && pb !== -1) return pa - pb
+                if (pa !== -1) return -1
+                if (pb !== -1) return 1
                 var ia = recentIds.indexOf(a.id)
                 var ib = recentIds.indexOf(b.id)
                 if (ia !== -1 && ib !== -1) return ia - ib
@@ -93,6 +110,25 @@ QtObject {
             list.sort(function(a, b) { return a.name.localeCompare(b.name) })
         }
         return list
+    }
+
+    function togglePin(id) {
+        if (!available || !id) return
+        var clean = String(id)
+        var next = []
+        var removed = false
+        for (var i = 0; i < pinnedIds.length; ++i) {
+            if (pinnedIds[i] === clean) {
+                removed = true
+            } else {
+                next.push(pinnedIds[i])
+            }
+        }
+        if (!removed) next.unshift(clean)
+        if (next.length > 12) next = next.slice(0, 12)
+        pinnedIds = next
+        _store.set("pinnedIds", next)
+        lastActionNote = (removed ? "UNPINNED: " : "PINNED: ") + clean
     }
 
     function launchEntry(id) {

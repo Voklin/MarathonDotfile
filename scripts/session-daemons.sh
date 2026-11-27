@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # MARATHON Tactical — Safe Wayland Session Helper Daemons
-# Launches clipboard watcher, hypridle (isolated config), and polkit agent ONLY if
-# installed and not already running. Never touches ~/.config/hypr/.
+# Launches clipboard watcher, hypridle (~/.config/hypr/hypridle.conf), and polkit agent
+# ONLY if installed and not already running.
 
 set -euo pipefail
 
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-TARGET_DIR="${XDG_CONFIG_HOME}/marathon-tactical"
-HYPRIDLE_CONF="${TARGET_DIR}/hypr/hypridle.conf"
+HYPR_DIR="${XDG_CONFIG_HOME}/hypr"
+HYPRIDLE_CONF="${HYPR_DIR}/hypridle.conf"
 
 start_detached() {
     nohup "$@" >/dev/null 2>&1 &

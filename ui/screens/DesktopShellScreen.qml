@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../tokens"
 import "../components"
+import "../logic/DesktopParsing.js" as Parsing
 
 Rectangle {
     id: root
@@ -19,11 +20,58 @@ Rectangle {
     property bool sysmonOpen: false
     property bool calendarOpen: false
     property bool cheatsheetOpen: false
+    property bool switcherOpen: false
+    property string activeSubmenu: ""
+    property string activeTrayItemId: ""
+    property real submenuAnchorX: 0
+    property int _mockTrayDepth: 0
+
+    function openSubmenu(kind, trayId, ax) {
+        var same = (kind === "tray")
+            ? (activeSubmenu === "tray" && activeTrayItemId === trayId)
+            : (activeSubmenu === kind)
+        if (same) {
+            activeSubmenu = ""
+            activeTrayItemId = ""
+            _mockTrayDepth = 0
+            return
+        }
+        closeAllPanels()
+        activeSubmenu = kind
+        activeTrayItemId = trayId || ""
+        submenuAnchorX = ax
+        _mockTrayDepth = 0
+    }
+
+    readonly property var _mockTrayTitle: {
+        if (!backend || !backend.tray || !backend.tray.items || activeTrayItemId === "") return ""
+        for (var i = 0; i < backend.tray.items.length; ++i) {
+            if (backend.tray.items[i].id === activeTrayItemId) return backend.tray.items[i].title || ""
+        }
+        return ""
+    }
+
+    readonly property var _mockTrayEntries: {
+        if (activeSubmenu !== "tray") return []
+        if (_mockTrayDepth > 0) {
+            return [
+                { index: 10, isSeparator: false, enabled: true, text: "Auto Connect Uplink", hasChildren: false, buttonType: 1, checked: true, isRadio: false },
+                { index: 11, isSeparator: false, enabled: true, text: "Profile: MARATHON-5G", hasChildren: false, buttonType: 2, checked: true, isRadio: true }
+            ]
+        }
+        return [
+            { index: 0, isSeparator: false, enabled: true, text: (_mockTrayTitle || "APP") + " // STATUS OK", hasChildren: false, buttonType: 0, checked: false, isRadio: false },
+            { index: 1, isSeparator: false, enabled: true, text: "Connection Profiles", hasChildren: true, buttonType: 0, checked: false, isRadio: false },
+            { index: 2, isSeparator: true, enabled: false, text: "", hasChildren: false, buttonType: 0, checked: false, isRadio: false },
+            { index: 3, isSeparator: false, enabled: true, text: "Open Preferences", hasChildren: false, buttonType: 0, checked: false, isRadio: false }
+        ]
+    }
 
     readonly property var settingsObj: backend && backend.settings ? backend.settings : null
     readonly property string hudPos: settingsObj ? settingsObj.hudPosition : "top"
     readonly property bool hudAllMonitors: settingsObj ? settingsObj.hudMultiMonitorAll : true
     readonly property string wallId: settingsObj ? settingsObj.wallpaperId : "matrix"
+    readonly property string customWallUrl: (settingsObj && settingsObj.customWallpaperPath) ? Parsing.toFileUrl(settingsObj.customWallpaperPath) : ""
     readonly property bool matrixEnabled: settingsObj ? settingsObj.backdropMatrixEnabled : true
     readonly property real matrixOpacity: settingsObj ? settingsObj.backdropMatrixOpacity : 0.42
     readonly property real dimOpacity: settingsObj ? settingsObj.backdropDim : 0.0
@@ -35,15 +83,12 @@ Rectangle {
             backend.session.lock()
             return
         }
-        if (panelName === "launcher-grid") {
-            closeAllPanels()
-            launcherOverlay.layoutMode = "grid"
-            launcherOpen = true
-            return
+        if (panelName === "launcher" || panelName === "launcher-grid") {
+            panelName = "launcher"
         }
-        if (panelName === "launcher") {
-            launcherOverlay.layoutMode = "list"
-        }
+        activeSubmenu = ""
+        activeTrayItemId = ""
+        _mockTrayDepth = 0
         launcherOpen = (panelName === "launcher")
         controlCenterOpen = (panelName === "control")
         notificationsOpen = (panelName === "notifications")
@@ -54,6 +99,12 @@ Rectangle {
         sysmonOpen = (panelName === "sysmon")
         calendarOpen = (panelName === "calendar")
         cheatsheetOpen = (panelName === "cheatsheet")
+        if (panelName === "switcher") {
+            switcherOverlay.stepNext(1)
+            switcherOpen = true
+        } else {
+            switcherOpen = false
+        }
     }
 
     function openSettingsSection(sectionId) {
@@ -64,6 +115,9 @@ Rectangle {
     }
 
     function closeAllPanels() {
+        activeSubmenu = ""
+        activeTrayItemId = ""
+        _mockTrayDepth = 0
         launcherOpen = false
         controlCenterOpen = false
         notificationsOpen = false
@@ -74,6 +128,7 @@ Rectangle {
         sysmonOpen = false
         calendarOpen = false
         cheatsheetOpen = false
+        switcherOpen = false
     }
 
     function handleSafeCommand(cmdId) {
@@ -100,21 +155,24 @@ Rectangle {
         id: wallpaperImage
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: true
         source: {
             if (root.wallId === "grid-4k") return "../../design/wallpapers/marathon-grid-3840x2160.png"
             if (root.wallId === "grid-1080") return "../../design/wallpapers/marathon-grid-1920x1080.png"
             if (root.wallId === "lock-4k") return "../../design/wallpapers/marathon-lock-3840x2160.png"
+            if (root.wallId === "custom") return root.customWallUrl
             return ""
         }
-        visible: root.wallId !== "matrix" && root.wallId !== "solid" && source !== ""
+        visible: root.wallId !== "matrix" && root.wallId !== "solid" && root.wallId !== "external" && source !== "" && status !== Image.Error
     }
 
-    // Marathon Empty-Slot Crosshair Matrix (+) & Bungie Decal Rulers (non-animated, zero CPU idle cost)
+    // Marathon Empty-Slot Crosshair Matrix (+) & Bungie Decal Rulers (subtle background texture)
     Canvas {
         id: gridBackdrop
         anchors.fill: parent
         visible: root.matrixEnabled && root.wallId !== "solid"
-        opacity: root.matrixOpacity
+        opacity: root.matrixOpacity * 0.45
         Connections {
             target: Tokens
             function onFactionIdChanged() { gridBackdrop.requestPaint() }
@@ -188,6 +246,8 @@ Rectangle {
             sessionOpen: root.sessionOpen
             settingsOpen: root.settingsOpen
             calendarOpen: root.calendarOpen
+            activeSubmenu: root.activeSubmenu
+            activeTrayItemId: root.activeTrayItemId
             onLauncherRequested: {
                 var wasOpen = root.launcherOpen
                 root.closeAllPanels()
@@ -217,6 +277,12 @@ Rectangle {
                 var wasOpen = root.calendarOpen
                 root.closeAllPanels()
                 root.calendarOpen = !wasOpen
+            }
+            onSubmenuRequested: function(kind, ax, _ay, _aw, _ah) {
+                root.openSubmenu(kind, "", ax)
+            }
+            onTrayMenuRequested: function(itemId, ax, _ay, _aw, _ah) {
+                root.openSubmenu("tray", itemId, ax)
             }
         }
 
@@ -262,7 +328,7 @@ Rectangle {
             anchors.topMargin: (root.hudPos === "top" && primaryHud.shown) ? Tokens.spaceSm : 0
             anchors.bottomMargin: (root.hudPos === "bottom" && primaryHud.shown) ? Tokens.spaceSm : 0
 
-            // Top-left & bottom-right Runner visor sector watermarks
+            // Top-left & bottom-right Runner visor sector watermarks (low-priority background cue)
             RowLayout {
                 anchors.top: parent.top
                 anchors.left: parent.left
@@ -272,7 +338,7 @@ Rectangle {
                 Rectangle {
                     width: 6
                     height: 6
-                    color: Tokens.signalMuted
+                    color: Tokens.borderStrong
                 }
 
                 Text {
@@ -280,7 +346,7 @@ Rectangle {
                     color: Tokens.muted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro
-                    opacity: 0.75
+                    opacity: 0.35
                 }
             }
 
@@ -296,17 +362,17 @@ Rectangle {
                     color: Tokens.muted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro
-                    opacity: 0.7
+                    opacity: 0.35
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Text {
                     text: "TELEMETRY // NOMINAL [0.4ms]"
-                    color: Tokens.signalMuted
+                    color: Tokens.muted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.fontMicro
-                    opacity: 0.85
+                    opacity: 0.38
                 }
             }
 
@@ -405,6 +471,60 @@ Rectangle {
         }
     }
 
+    MouseArea {
+        visible: root.activeSubmenu !== ""
+        anchors.fill: parent
+        anchors.topMargin: (root.hudPos === "top" && primaryHud.shown) ? (Tokens.hudHeight + Tokens.hudInset) : 0
+        anchors.bottomMargin: (root.hudPos === "bottom" && primaryHud.shown) ? (Tokens.hudHeight + Tokens.hudInset) : 0
+        onClicked: {
+            root.activeSubmenu = ""
+            root.activeTrayItemId = ""
+            root._mockTrayDepth = 0
+        }
+    }
+
+    HudSubmenuCard {
+        id: hudSubmenuCard
+        visible: root.activeSubmenu !== ""
+        x: Math.max(Tokens.hudInset, Math.min(root.width - width - Tokens.hudInset, root.submenuAnchorX))
+        y: root.hudPos === "bottom"
+            ? Math.max(Tokens.hudInset, root.height - Tokens.hudInset - Tokens.hudHeight - height - Tokens.spaceXs)
+            : (Tokens.hudInset + Tokens.hudHeight + Tokens.spaceXs)
+        backend: root.backend
+        submenuKind: root.activeSubmenu
+        trayTitle: root._mockTrayTitle
+        trayOnlyMenu: false
+        menuEntries: root._mockTrayEntries
+        menuDepth: root._mockTrayDepth
+        reducedMotion: root.backend.appearance.reducedMotion
+        onCloseRequested: {
+            root.activeSubmenu = ""
+            root.activeTrayItemId = ""
+            root._mockTrayDepth = 0
+        }
+        onMenuBackRequested: root._mockTrayDepth = Math.max(0, root._mockTrayDepth - 1)
+        onMenuEntryTriggered: function(idx) {
+            if (idx === 1) {
+                root._mockTrayDepth += 1
+            } else {
+                if (root.backend && root.backend.tray && root.activeTrayItemId !== "") {
+                    root.backend.tray.openMenu(root.activeTrayItemId, null, 0, 0)
+                }
+                root.activeSubmenu = ""
+                root.activeTrayItemId = ""
+                root._mockTrayDepth = 0
+            }
+        }
+        onTrayActivateRequested: {
+            if (root.backend && root.backend.tray && root.activeTrayItemId !== "") {
+                root.backend.tray.activate(root.activeTrayItemId)
+            }
+            root.activeSubmenu = ""
+            root.activeTrayItemId = ""
+            root._mockTrayDepth = 0
+        }
+    }
+
     LauncherPanel {
         id: launcherOverlay
         anchors.fill: parent
@@ -436,6 +556,10 @@ Rectangle {
         onOpenSysmonRequested: root.openPanel("sysmon")
         onOpenCalendarRequested: root.openPanel("calendar")
         onOpenCheatsheetRequested: root.openPanel("cheatsheet")
+        onOpenSubmenuRequested: function(kind) {
+            root.closeAllPanels()
+            root.openSubmenu(kind, "", Math.round(root.width * 0.65))
+        }
     }
 
     NotificationCenterPanel {
@@ -546,6 +670,17 @@ Rectangle {
         reducedMotion: root.backend.appearance.reducedMotion
         onCloseRequested: root.cheatsheetOpen = false
         onTriggerActionRequested: function(actId) { root.handleSafeCommand(actId) }
+    }
+
+    TaskSwitcherPanel {
+        id: switcherOverlay
+        anchors.fill: parent
+        anchors.topMargin: (root.hudPos === "top" && primaryHud.shown) ? (Tokens.hudHeight + Tokens.hudInset) : 0
+        anchors.bottomMargin: (root.hudPos === "bottom" && primaryHud.shown) ? (Tokens.hudHeight + Tokens.hudInset) : 0
+        activeWindow: root.backend.activeWindow
+        open: root.switcherOpen
+        reducedMotion: root.backend.appearance.reducedMotion
+        onCloseRequested: root.switcherOpen = false
     }
 
     OsdOverlay {

@@ -28,7 +28,7 @@ Rectangle {
         valueEdited(next)
     }
 
-    activeFocusOnTab: enabledState
+    activeFocusOnTab: enabledState || activeFocus
     implicitWidth: 320
     implicitHeight: sublabel !== "" ? 50 : 40
     radius: Tokens.cornerRadius

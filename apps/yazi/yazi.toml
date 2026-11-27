@@ -42,5 +42,5 @@ rules = [
     { mime = "image/*", use = ["image", "open"] },
     { mime = "{audio,video}/*", use = ["play", "open"] },
     { mime = "application/pdf", use = ["pdf", "open"] },
-    { name = "*", use = ["edit", "open"] },
+    { url = "*", use = ["edit", "open"] },
 ]

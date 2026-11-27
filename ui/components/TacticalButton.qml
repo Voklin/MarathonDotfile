@@ -8,7 +8,8 @@ Rectangle {
 
     property string text: "ACTION"
     property string iconName: ""
-    property string variant: "default" // "default" | "primary" | "danger" | "ghost"
+    property string variant: "default" // "default" | "primary" | "concrete" | "danger" | "ghost"
+    property bool pill: false
     property bool active: false
     property bool enabledState: true
     property bool reducedMotion: false
@@ -19,16 +20,24 @@ Rectangle {
     readonly property bool pressed: (mouseArea.pressed || keyPressed) && enabledState
     property bool keyPressed: false
 
+    readonly property bool isIconOnly: root.text === "" && root.iconName !== ""
+    readonly property int innerMarginX: root.isIconOnly ? Math.max(2, root.border.width + 1) : Tokens.spaceSm
+
     clip: true
-    activeFocusOnTab: enabledState
-    implicitWidth: Math.max(Tokens.controlHeightMd, contentRow.implicitWidth + Tokens.spaceLg)
+    activeFocusOnTab: enabledState || activeFocus
+    implicitWidth: root.isIconOnly
+        ? Math.max(24, contentRow.implicitWidth + innerMarginX * 2)
+        : Math.max(Tokens.controlHeightMd, contentRow.implicitWidth + Tokens.spaceLg)
     implicitHeight: Tokens.controlHeightMd
-    radius: Tokens.cornerRadius
+    radius: pill ? Math.round(height / 2) : Tokens.cornerRadius
 
     color: {
         if (!enabledState) return Tokens.surfacePressed
         if (variant === "primary" || active) {
             return pressed ? Tokens.signalMuted : Tokens.signal
+        }
+        if (variant === "concrete") {
+            return pressed ? Tokens.muted : Tokens.concreteSurface
         }
         if (variant === "danger") {
             return pressed ? Tokens.alert : (hovered ? Tokens.alertSubtle : Tokens.alertSurface)
@@ -44,6 +53,7 @@ Rectangle {
         if (!enabledState) return Tokens.borderSubtle
         if (activeFocus) return Tokens.signal
         if (variant === "primary" || active) return Tokens.signal
+        if (variant === "concrete") return Tokens.concreteSurface
         if (variant === "danger") return Tokens.alert
         if (hovered) return Tokens.borderStrong
         return variant === "ghost" ? Tokens.borderSubtle : Tokens.border
@@ -58,7 +68,7 @@ Rectangle {
     RowLayout {
         id: contentRow
         anchors.centerIn: parent
-        width: Math.min(implicitWidth, Math.max(0, root.width - Tokens.spaceSm))
+        width: Math.min(implicitWidth, Math.max(0, root.width - root.innerMarginX * 2))
         spacing: (root.iconName !== "" && root.text !== "") ? Tokens.spaceXs : 0
 
         TacticalIcon {
@@ -83,6 +93,7 @@ Rectangle {
             color: {
                 if (!root.enabledState) return Tokens.textDisabled
                 if (root.variant === "primary" || root.active) return Tokens.textOnSignal
+                if (root.variant === "concrete") return Tokens.concreteText
                 if (root.variant === "danger") return root.pressed ? Tokens.textOnSignal : Tokens.alert
                 return Tokens.text
             }
@@ -113,7 +124,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: root.enabledState ? Qt.PointingHandCursor : Qt.ForbiddenCursor
         onClicked: {
-            root.forceActiveFocus()
+            if (root.activeFocus) root.focus = false
             root.clicked()
         }
     }

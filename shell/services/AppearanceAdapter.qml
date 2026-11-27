@@ -25,7 +25,6 @@ QtObject {
     property string faction: "RUNNER"
     property string emblem: "U73_CRUCIFORM"
     property string runnerName: "RUNNER"
-    property string runnerTitle: "OPERATOR"
 
     function setFaction(nextFaction) {
         faction = (nextFaction || "RUNNER").toUpperCase()
@@ -38,11 +37,6 @@ QtObject {
     function setRunnerName(nextName) {
         var trimmed = (nextName || "").trim()
         runnerName = trimmed !== "" ? trimmed : "RUNNER"
-    }
-
-    function setRunnerTitle(nextTitle) {
-        var trimmed = (nextTitle || "").trim()
-        runnerTitle = trimmed !== "" ? trimmed : "OPERATOR"
     }
 
     property FileView uptimeView: FileView {

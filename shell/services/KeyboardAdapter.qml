@@ -14,6 +14,7 @@ QtObject {
     property int activeIndex: 0
     property string layoutName: ""
     property string shortCode: _code(layoutName)
+    property string _mainKeyboardName: ""
 
     function _code(name) {
         var n = String(name || "")
@@ -23,6 +24,17 @@ QtObject {
         if (n.indexOf("Ukrainian") === 0) return "UA"
         if (n.indexOf("German") === 0) return "DE"
         return n.substring(0, 2).toUpperCase()
+    }
+
+    function _syncActiveIndex() {
+        var codeLower = _code(layoutName).toLowerCase()
+        for (var i = 0; i < layouts.length; ++i) {
+            var l = String(layouts[i]).toLowerCase()
+            if (l === codeLower || (codeLower === "en" && l.indexOf("us") === 0)) {
+                activeIndex = i
+                return
+            }
+        }
     }
 
     property Process devicesProc: Process {
@@ -37,8 +49,14 @@ QtObject {
                     for (var i = 0; i < kbs.length; ++i) if (kbs[i].main) main = kbs[i]
                     if (!main && kbs.length > 0) main = kbs[0]
                     if (main) {
+                        root._mainKeyboardName = String(main.name || "")
                         root.layoutName = String(main.active_keymap || "")
                         root.layouts = String(main.layout || "").split(",").filter(function(s) { return s !== "" })
+                        if (typeof main.active_layout_index === "number") {
+                            root.activeIndex = main.active_layout_index
+                        } else {
+                            root._syncActiveIndex()
+                        }
                         root.available = true
                         root.errorMessage = ""
                     }
@@ -59,7 +77,14 @@ QtObject {
             if (!event || event.name !== "activelayout") return
             var data = String(event.data || "")
             var comma = data.lastIndexOf(",")
-            root.layoutName = comma >= 0 ? data.substring(comma + 1) : data
+            if (comma >= 0) {
+                var kbName = data.substring(0, comma)
+                if (root._mainKeyboardName !== "" && kbName !== root._mainKeyboardName) return
+                root.layoutName = data.substring(comma + 1)
+            } else {
+                root.layoutName = data
+            }
+            root._syncActiveIndex()
             root.available = true
         }
     }
