@@ -37,7 +37,10 @@ class InstallerTests(unittest.TestCase):
         (self.config / "hypr").mkdir()
         (self.config / "hypr/hyprland.conf").write_text("KEEP ORIGINAL\n")
         self.env = dict(os.environ, HOME=shell_path(self.home),
-                        XDG_CONFIG_HOME=shell_path(self.config))
+                        XDG_CONFIG_HOME=shell_path(self.config),
+                        XDG_DATA_HOME=shell_path(self.home / ".local/share"),
+                        XDG_CACHE_HOME=shell_path(self.home / ".cache"),
+                        XDG_STATE_HOME=shell_path(self.home / ".local/state"))
         if os.name == "nt":
             self.env["PATH"] = str(Path(BASH).parent) + os.pathsep + os.environ.get("PATH", "")
         self.env.pop("BASH_ENV", None)

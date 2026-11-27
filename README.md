@@ -11,7 +11,7 @@ bash scripts/install.sh --dry-run --no-deps
 bash scripts/install.sh --no-deps
 ```
 
-Для установки зависимостей запустите установщик без `--no-deps`. Установщик создаёт резервную копию существующих каталогов Hyprland и Quickshell и сохраняет пользовательский `settings.json` при обновлении. Для отката выполните `bash scripts/uninstall.sh --restore-backup`.
+Для установки зависимостей запустите установщик без `--no-deps`. Установщик создаёт резервную копию существующих каталогов Hyprland и Quickshell и сохраняет пользовательский `settings.json` при обновлении. Для отката профиля выполните `bash scripts/uninstall.sh --restore-backup`. Темы приложений можно откатить отдельно командой `bash scripts/apply-themes.sh --restore`.
 
 Каталог [`shell-config/`](shell-config/) содержит дополнительные конфиги Fish, Bash, Zsh и Oh My Posh в структуре домашнего каталога. Их можно перенести выборочно. Часть псевдонимов использует ML4W, а конфиг Zsh загружает Oh My Zsh. Эти конфиги устанавливаются вручную.
 

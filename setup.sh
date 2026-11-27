@@ -66,9 +66,9 @@ show_environment() {
     printf '\n============================================================\n'
     printf ' MARATHON TACTICAL // УСТАНОВКА (HYPRLAND LUA)\n'
     printf '============================================================\n'
-    printf 'Профиль: %s\nКоманда сессии: %s\n' "$TARGET_DIR" "$LAUNCHER_BIN"
+    printf 'Hyprland: %s\nQuickshell: %s\n' "$HYPR_DIR" "$QUICKSHELL_DIR"
     printf 'Резервные копии: %s\n' "$BACKUP_ROOT"
-    printf 'Конфиги hypr/ и quickshell/, службы и текущая сессия сохраняются.\n'
+    printf 'Установщик создаёт резервную копию существующих конфигов Hyprland и Quickshell.\n'
     if [[ -r /etc/os-release ]]; then
         # Display data, never source a file as shell code.
         grep '^PRETTY_NAME=' /etc/os-release || true
@@ -85,15 +85,15 @@ show_environment() {
     printf 'Отсутствующие зависимости докачиваются автоматически (pacman -S --needed / paru / yay).\n'
     printf 'Профиль использует современный Lua-конфиг: hypr/hyprland.lua.\n'
     if [[ "$XDG_CONFIG_HOME" != "$HOME/.config" ]]; then
-        printf 'ВНИМАНИЕ: профиль Hyprland содержит пути $HOME/.config/marathon-tactical.\n'
+        printf 'ВНИМАНИЕ: профиль содержит пути к ресурсам в $HOME/.config.\n'
         printf 'Для установки используйте стандартный XDG_CONFIG_HOME=$HOME/.config.\n'
     fi
 }
 
 show_next_steps() {
     printf '\nЗапускать вручную после проверки doctor и совместимости профиля:\n'
-    printf '  quickshell -p %q\n' "$TARGET_DIR/shell/shell.qml"
-    printf 'Отдельная сессия из свободного TTY (не завершает текущую автоматически):\n  %q\n' "$LAUNCHER_BIN"
+    printf '  quickshell -p %q\n' "$QUICKSHELL_DIR/shell.qml"
+    printf 'Для запуска отдельной сессии из свободного TTY: Hyprland\n'
     printf 'Докачка пакетов отдельно: bash %q --deps-only\n' "$ROOT/scripts/install.sh"
     printf 'Удаление: bash %q --yes\n' "$ROOT/scripts/uninstall.sh"
     printf 'Откат профиля: bash %q --restore-backup\n' "$ROOT/scripts/uninstall.sh"
@@ -114,12 +114,12 @@ fi
 while true; do
     cat <<'EOF'
 
-  1. Установить / обновить изолированный профиль (с автодокачкой зависимостей)
+  1. Установить / обновить профиль (с автодокачкой зависимостей)
   2. Показать план установки и зависимостей (dry-run)
   3. Диагностика окружения (только чтение)
   4. Восстановить темы приложений из последней копии
   5. Восстановить предыдущий профиль из резервной копии
-  6. Удалить изолированный профиль
+  6. Удалить профиль Hyprland и Quickshell
   7. Команды запуска и восстановления
   0. Выход
 EOF
@@ -132,8 +132,10 @@ EOF
             if confirm 'Применить темы внешних приложений с резервной копией?'; then
                 args+=(--apply-app-themes)
                 themes=yes
+            else
+                args+=(--no-app-themes)
             fi
-            printf '\nПлан: автодокачка пакетов + установка/обновление %s\nТемы приложений: %s\n' "$TARGET_DIR" "$themes"
+            printf '\nПлан: автодокачка пакетов + установка %s и %s\nТемы приложений: %s\n' "$HYPR_DIR" "$QUICKSHELL_DIR" "$themes"
             printf 'Предыдущий профиль будет сохранён в %s.\n' "$BACKUP_ROOT"
             if [[ "$XDG_CONFIG_HOME" != "$HOME/.config" ]]; then
                 printf 'ERROR: Установка через мастер требует стандартного XDG_CONFIG_HOME (см. выше).\n'
@@ -158,9 +160,8 @@ EOF
             fi
             ;;
         6)
-            printf 'Темы приложений восстанавливаются отдельно пунктом 4 ДО удаления профиля.\n'
-            printf 'План: удалить %s и %s; резервные копии останутся.\n' "$TARGET_DIR" "$LAUNCHER_BIN"
-            if confirm 'Удалить изолированный профиль?'; then
+            printf 'План: удалить %s и %s; резервные копии останутся.\n' "$HYPR_DIR" "$QUICKSHELL_DIR"
+            if confirm 'Удалить профиль Hyprland и Quickshell?'; then
                 run_step "$ROOT/scripts/uninstall.sh" --yes || true
             fi
             ;;
